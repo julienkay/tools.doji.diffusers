@@ -66,6 +66,71 @@
         { "path": "vae_encoder/config.json" },
         { "path": "vae_encoder/model.onnx" }
       ]
+    },
+    {
+      "id": "julienkay/stable-diffusion-2-1",
+      "revision": "b45e6c3f717bb61137b95f14f10e6670c09263ea",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "text_encoder/model.onnx", "optional": true, "label": "SD 2.1 Text Encoder (1.3 GB)" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "unet/model.onnx", "optional": true, "label": "SD 2.1 UNet (3.2 GB)" },
+        { "path": "vae_decoder/model.onnx", "optional": true, "label": "SD 2.1 VAE Decoder (189 MB)" },
+        { "path": "vae_encoder/model.onnx", "optional": true, "label": "SD 2.1 VAE Encoder (130 MB)" }
+      ]
+    },
+    {
+      "id": "julienkay/dreamshaper-xl-turbo",
+      "revision": "98f2fa5ec58a4195828e676c2d546bd70ed94ea5",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "text_encoder/config.json" },
+        { "path": "text_encoder/model.onnx", "optional": true, "label": "DreamShaper XL Turbo Text Encoder (470 MB)" },
+        { "path": "text_encoder_2/config.json" },
+        { "path": "text_encoder_2/model.onnx", "optional": true, "label": "DreamShaper XL Turbo Text Encoder 2 (2.6 GB)" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "tokenizer_2/merges.txt" },
+        { "path": "tokenizer_2/special_tokens_map.json" },
+        { "path": "tokenizer_2/tokenizer_config.json" },
+        { "path": "tokenizer_2/vocab.json" },
+        { "path": "unet/config.json" },
+        { "path": "unet/model.onnx", "optional": true, "label": "DreamShaper XL Turbo UNet (9.6 GB)" },
+        { "path": "vae_decoder/config.json" },
+        { "path": "vae_decoder/model.onnx", "optional": true, "label": "DreamShaper XL Turbo VAE Decoder (189 MB)" },
+        { "path": "vae_encoder/config.json" },
+        { "path": "vae_encoder/model.onnx", "optional": true, "label": "DreamShaper XL Turbo VAE Encoder (130 MB)" }
+      ]
+    },
+    {
+      "id": "julienkay/Marigold",
+      "revision": "61298270522de33a22193f0d90fde0b0c017242b",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "text_encoder/model.onnx", "optional": true, "label": "Marigold Text Encoder (1.3 GB)" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "unet/model.onnx", "optional": true, "label": "Marigold UNet (3.2 GB)" },
+        { "path": "vae_decoder/model.onnx", "optional": true, "label": "Marigold VAE Decoder (189 MB)" },
+        { "path": "vae_encoder/model.onnx", "optional": true, "label": "Marigold VAE Encoder (130 MB)" }
+      ]
+    },
+    {
+      "id": "ForserX/sd-controlnet-depth-onnx",
+      "revision": "844d7111c70f37d8f38cbaea6018a61dfefa32e0",
+      "files": [
+        { "path": "model.onnx", "optional": true, "label": "ControlNet Depth (SD 1.5) (690 MB)" }
+      ]
     }
   ]
 }
