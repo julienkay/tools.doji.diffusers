@@ -1,4 +1,6 @@
+using Doji.AI.Transformers;
 using NUnit.Framework;
+using System.Collections.Generic;
 using Unity.InferenceEngine;
 
 namespace Doji.AI.Diffusers.Editor.Tests {
@@ -32,11 +34,24 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [Test]
         public void EncodePrompt_MatchesDiffusers() {
-            // Generate sets the batch size that EncodePrompt reads.
-            _pipeline.Generate(new Parameters() { Prompt = TinyModels.Prompt, NumInferenceSteps = 1, Width = 64, Height = 64 });
             var embeddings = _pipeline.EncodePrompt(TinyModels.Prompt, 1, true);
             TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_sdxl_prompt_embeds"), embeddings.PromptEmbeds.DownloadToArray(), 1e-4f, "prompt embeddings");
             TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_sdxl_pooled_prompt_embeds"), embeddings.PooledPromptEmbeds.DownloadToArray(), 1e-4f, "pooled prompt embeddings");
+        }
+
+        [Test]
+        public void EncodePrompt_WithoutAPrompt_TakesTheBatchSizeFromThePromptEmbeddings() {
+            var encoded = _pipeline.EncodePrompt(TinyModels.Prompt, 1, true);
+            var embeddings = _pipeline.EncodePrompt(null, 1, true,
+                promptEmbeds: encoded.PromptEmbeds, pooledPromptEmbeds: encoded.PooledPromptEmbeds);
+            Assert.That(embeddings.NegativePromptEmbeds.shape, Is.EqualTo(encoded.NegativePromptEmbeds.shape));
+            TestUtils.AssertClose(encoded.NegativePromptEmbeds.DownloadToArray(), embeddings.NegativePromptEmbeds.DownloadToArray(), 1e-5f, "negative prompt embeddings");
+        }
+
+        [Test]
+        public void Generate_RejectsABatchOfPrompts() {
+            BatchInput prompts = new BatchInput(new List<string>() { TinyModels.Prompt, "a cat" });
+            Assert.Throws<System.ArgumentException>(() => _pipeline.Generate(new Parameters() { Prompt = prompts, NumInferenceSteps = 1, Width = 64, Height = 64 }));
         }
     }
 }

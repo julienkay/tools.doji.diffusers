@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- `EncodePrompt` takes the batch size from its prompt, or from the given prompt embeddings, as diffusers' `encode_prompt` does. Before, it used the batch size of the last `Generate` call, so a call on its own (for example from `StreamDiffusion`) could use the wrong one.
+- A batch of prompts counted as one prompt. `Generate` now rejects batches with more than one prompt, which the pipelines do not support yet.
 - `StableDiffusionPipeline` and `StableDiffusionXLPipeline` sized the latents for a VAE scale factor of 8. They now use the factor of the model's VAE config.
 - The SDXL pipelines freed the zero negative prompt embeddings before the denoising loop used them, so a run read freed memory: results changed between runs, and the CPU backend returned infinite values.
 - `UnetConfig` reads `attention_head_dim` and `transformer_layers_per_block` given as one number, as diffusers allows.

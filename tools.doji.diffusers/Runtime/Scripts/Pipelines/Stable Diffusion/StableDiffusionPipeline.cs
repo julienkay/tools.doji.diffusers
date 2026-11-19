@@ -47,15 +47,7 @@ namespace Doji.AI.Diffusers {
 
             InitGenerate(parameters);
 
-            if (prompt == null) {
-                throw new ArgumentNullException(nameof(prompt));
-            } else if (prompt is TextInput) {
-                batchSize = 1;
-            } else if (prompt is BatchInput prompts) {
-                batchSize = prompts.Sequence.Count;
-            } else {
-                throw new ArgumentException($"Invalid prompt argument {nameof(prompt)}");
-            }
+            batchSize = GetBatchSize(prompt);
 
             bool doClassifierFreeGuidance = guidanceScale > 1.0f;
 
@@ -163,6 +155,7 @@ namespace Doji.AI.Diffusers {
             Tensor<float> pooledPromptEmbeds = null,
             Tensor<float> negativePooledPromptEmbeds = null)
         {
+            int batchSize = GetBatchSize(prompt, promptEmbeds);
             if (promptEmbeds == null) {
                 Profiler.BeginSample("CLIPTokenizer Encode Input");
                 var textInputs = Tokenizer.Encode(

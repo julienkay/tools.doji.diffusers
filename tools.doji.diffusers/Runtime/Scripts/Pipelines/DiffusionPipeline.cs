@@ -147,6 +147,9 @@ namespace Doji.AI.Diffusers {
             if (numImagesPerPrompt > 1) {
                 throw new ArgumentException($"More than one image per prompt not supported yet. `numImagesPerPrompt` was {numImagesPerPrompt}.");
             }
+            if (prompt is BatchInput prompts && prompts.Sequence.Count > 1) {
+                throw new ArgumentException($"Batches of prompts are not supported yet. `prompt` has {prompts.Sequence.Count} prompts.");
+            }
             if (latents != null && seed != null) {
                 throw new ArgumentException($"Both a seed and pre-generated noise has been passed. Please use either one or the other.");
             }
@@ -262,6 +265,20 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         public virtual Task<Tensor<float>> GenerateAsync(Parameters parameters) {
             throw new NotImplementedException($"{nameof(GenerateAsync)} not implemented for {GetType().Name}.");
+        }
+
+        /// <summary>
+        /// The batch size of a prompt, as diffusers' <c>encode_prompt</c> computes it: 1 for one prompt,
+        /// the number of prompts for a batch, or dim 0 of <paramref name="promptEmbeds"/> without a prompt.
+        /// </summary>
+        protected static int GetBatchSize(Input prompt, Tensor promptEmbeds = null) {
+            return prompt switch {
+                BatchInput prompts => prompts.Sequence.Count,
+                SingleInput => 1,
+                null when promptEmbeds != null => promptEmbeds.shape[0],
+                null => throw new ArgumentNullException(nameof(prompt)),
+                _ => throw new ArgumentException($"Invalid prompt argument {prompt.GetType()}", nameof(prompt)),
+            };
         }
 
         internal abstract Embeddings EncodePrompt(
