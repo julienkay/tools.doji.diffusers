@@ -1,48 +1,48 @@
 {
   "dependencies": {
-    "com.doji.diffusers": {
-      "version": "file:../../../com.doji.diffusers",
+    "tools.doji.diffusers": {
+      "version": "file:../../../tools.doji.diffusers",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.unity.sentis": "2.1.2",
         "com.unity.nuget.newtonsoft-json": "3.2.1",
-        "com.doji.transformers": "0.1.6",
-        "com.doji.sentis-utils": "0.1.1",
-        "com.doji.pngcs": "0.0.0"
+        "tools.doji.transformers": "0.1.6",
+        "tools.doji.sentis-utils": "0.1.1",
+        "tools.doji.pngcs": "0.0.0"
       }
     },
-    "com.doji.pngcs": {
-      "version": "file:../../../../com.doji.pngcs/com.doji.pngcs",
+    "tools.doji.pngcs": {
+      "version": "file:../../../../tools.doji.pngcs/tools.doji.pngcs",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.unity.sharp-zip-lib": "1.4.1"
       }
     },
-    "com.doji.sentencepiece": {
-      "version": "file:../../../../com.doji.sentencepiece/com.doji.sentencepiece",
+    "tools.doji.sentencepiece": {
+      "version": "file:../../../../tools.doji.sentencepiece/tools.doji.sentencepiece",
       "depth": 0,
       "source": "local",
       "dependencies": {}
     },
-    "com.doji.sentis-utils": {
-      "version": "file:../../../../com.doji.sentis-utils/com.doji.sentis-utils",
+    "tools.doji.sentis-utils": {
+      "version": "file:../../../../tools.doji.sentis-utils/tools.doji.sentis-utils",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.unity.ai.inference": "2.5.0"
       }
     },
-    "com.doji.transformers": {
-      "version": "file:../../../../com.doji.transformers/com.doji.transformers",
+    "tools.doji.transformers": {
+      "version": "file:../../../../tools.doji.transformers/tools.doji.transformers",
       "depth": 0,
       "source": "local",
       "dependencies": {
         "com.unity.ai.inference": "2.5.0",
         "com.unity.nuget.newtonsoft-json": "3.2.1",
-        "com.doji.sentencepiece": "0.1.1",
-        "com.doji.sentis-utils": "0.1.1"
+        "tools.doji.sentencepiece": "0.1.1",
+        "tools.doji.sentis-utils": "0.1.1"
       }
     },
     "com.unity.ai.inference": {

@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
-- Changed the dependency version of com.doji.transformers from 0.1.2 to 0.1.3
+- Changed the dependency version of tools.doji.transformers from 0.1.2 to 0.1.3
 
 ## [0.3.2] - 2025-04-01
 

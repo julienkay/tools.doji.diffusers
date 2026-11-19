@@ -26,7 +26,7 @@ As of today only a limited number of pipelines and schedulers are supported (see
         URL: https://package.openupm.com
         Scope(s): com.doji
  
-  4. In the Package Manager install `com.doji.diffusers` either by name or select it in the list under `Package Manager -> My Registries`
+  4. In the Package Manager install `tools.doji.diffusers` either by name or select it in the list under `Package Manager -> My Registries`
   5. For the time being,  you also have to use a custom fork of Sentis: In the package Manager -> `Package Manager -> Install package from git URL-> https://github.com/julienkay/com.unity.sentis.git`
 
 </details>
@@ -62,12 +62,12 @@ Some things that might be worked on next are:
 - [ ] write some documentation
 
 ### Dependencies
-- [com.doji.transformers]
-- [com.doji.pngcs]
+- [tools.doji.transformers]
+- [tools.doji.pngcs]
 
-[OpenUPM]: https://openupm.com/packages/com.doji.diffusers
-[Documentation (coming soon)]: https://github.com/julienkay/com.doji.diffusers
+[OpenUPM]: https://openupm.com/packages/tools.doji.diffusers
+[Documentation (coming soon)]: https://github.com/julienkay/tools.doji.diffusers
 [Feedback/Questions]: https://discussions.unity.com/t/stable-diffusion-diffusers-transformers-package/332701?u=julienkay
 [diffusers]: https://github.com/huggingface/diffusers
-[com.doji.transformers]: https://github.com/julienkay/com.doji.transformers
-[com.doji.pngcs]: https://github.com/julienkay/com.doji.pngcs
+[tools.doji.transformers]: https://github.com/julienkay/tools.doji.transformers
+[tools.doji.pngcs]: https://github.com/julienkay/tools.doji.pngcs

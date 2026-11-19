@@ -22,7 +22,7 @@ namespace Doji.AI.Diffusers.Editor {
             bool existsOnHF = await model.ExistsOnHF();
             if (!existsOnHF) {
                 EditorUtility.DisplayDialog(
-                    $"com.doji.diffusers | Unknown Model '{model.ModelId}'",
+                    $"tools.doji.diffusers | Unknown Model '{model.ModelId}'",
                     "The model you requested can not be found on Hugging Face.\n\n" +
                     "Check the spelling and that all required pipeline components are present in the repository.\n\n",
                     "OK"
@@ -115,7 +115,7 @@ namespace Doji.AI.Diffusers.Editor {
             if (wr.error != null || wr.result != UnityWebRequest.Result.Success) {
                 File.Delete(filePath);
                 EditorUtility.DisplayDialog(
-                    "com.doji.diffusers | Download Error",
+                    "tools.doji.diffusers | Download Error",
                     $"Downloading {url} failed.\n{wr.error}",
                     "OK"
                 );
@@ -127,7 +127,7 @@ namespace Doji.AI.Diffusers.Editor {
         /// </summary>
         private static bool ShouldDownload(DiffusionModel model) {
             return EditorUtility.DisplayDialog(
-               "com.doji.diffusers | Downloaded Model",
+               "tools.doji.diffusers | Downloaded Model",
                "You are trying to use a diffusion model that is not yet downloaded to your machine.\n\n" +
                "Would you like to exit Play Mode and download the following model?\n\n" +
                $"{model.ModelId}\n\n" +

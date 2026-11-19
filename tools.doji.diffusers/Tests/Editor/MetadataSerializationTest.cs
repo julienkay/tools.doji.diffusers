@@ -28,7 +28,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [Test]
         public void TestPackageVersion() {
-            string json = "{\"comment\":\"This image was generated using https://github.com/julienkay/com.doji.diffusers\",\"package_version\":\"0.1.0\",\"model\":\"TestModel\",\"pipeline\":\"TestPipeline\",\"sampler\":\"TestSampler\",\"parameters\":{}}";
+            string json = "{\"comment\":\"This image was generated using https://github.com/julienkay/tools.doji.diffusers\",\"package_version\":\"0.1.0\",\"model\":\"TestModel\",\"pipeline\":\"TestPipeline\",\"sampler\":\"TestSampler\",\"parameters\":{}}";
             Metadata deserialized = Metadata.Deserialize(json);
             Assert.That(deserialized, Is.TypeOf(typeof(Metadata)));
             Assert.That(deserialized, Is.Not.Null);

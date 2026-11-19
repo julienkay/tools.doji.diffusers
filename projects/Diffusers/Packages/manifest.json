@@ -1,10 +1,10 @@
 {
   "dependencies": {
-    "com.doji.diffusers": "file:../../../com.doji.diffusers",
-    "com.doji.pngcs": "file:../../../../com.doji.pngcs/com.doji.pngcs",
-    "com.doji.sentencepiece": "file:../../../../com.doji.sentencepiece/com.doji.sentencepiece",
-    "com.doji.sentis-utils": "file:../../../../com.doji.sentis-utils/com.doji.sentis-utils",
-    "com.doji.transformers": "file:../../../../com.doji.transformers/com.doji.transformers",
+    "tools.doji.diffusers": "file:../../../tools.doji.diffusers",
+    "tools.doji.pngcs": "file:../../../../tools.doji.pngcs/tools.doji.pngcs",
+    "tools.doji.sentencepiece": "file:../../../../tools.doji.sentencepiece/tools.doji.sentencepiece",
+    "tools.doji.sentis-utils": "file:../../../../tools.doji.sentis-utils/tools.doji.sentis-utils",
+    "tools.doji.transformers": "file:../../../../tools.doji.transformers/tools.doji.transformers",
     "com.unity.ide.visualstudio": "2.0.26",
     "com.unity.ugui": "2.0.0",
     "com.unity.modules.ai": "1.0.0",
@@ -27,6 +27,6 @@
     "com.unity.modules.xr": "1.0.0"
   },
   "testables": [
-    "com.doji.diffusers"
+    "tools.doji.diffusers"
   ]
 }

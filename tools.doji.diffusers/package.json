@@ -1,5 +1,5 @@
 {
-  "name": "com.doji.diffusers",
+  "name": "tools.doji.diffusers",
   "version": "0.3.6",
   "displayName": "Diffusers",
   "description": "Run diffusion models for image generation with Unity Sentis",
@@ -12,9 +12,9 @@
   "dependencies": {
     "com.unity.sentis": "2.1.2",
     "com.unity.nuget.newtonsoft-json": "3.2.1",
-    "com.doji.transformers": "0.1.6",
-    "com.doji.sentis-utils": "0.1.1",
-    "com.doji.pngcs": "0.0.0"
+    "tools.doji.transformers": "0.1.6",
+    "tools.doji.sentis-utils": "0.1.1",
+    "tools.doji.pngcs": "0.0.0"
   },
   "author": {
     "name": "Doji Technologies",

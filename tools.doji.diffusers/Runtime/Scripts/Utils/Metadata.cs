@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers {
     public class Metadata {
 
         [JsonProperty("comment")]
-        public readonly string Comment = "This image was generated using https://github.com/julienkay/com.doji.diffusers";
+        public readonly string Comment = "This image was generated using https://github.com/julienkay/tools.doji.diffusers";
 
         [JsonProperty("package_version")]
         public readonly string PackageVersion = System.Diagnostics.FileVersionInfo.GetVersionInfo(System.Reflection.Assembly.GetExecutingAssembly().Location).ProductVersion;

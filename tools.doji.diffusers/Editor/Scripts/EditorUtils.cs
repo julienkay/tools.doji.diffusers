@@ -34,7 +34,7 @@ namespace Doji.AI.Diffusers.Editor {
         /// </summary>
         private static bool ShouldDownload(DiffusionModel model) {
             return EditorUtility.DisplayDialog(
-               "com.doji.diffusers | Downloaded Model",
+               "tools.doji.diffusers | Downloaded Model",
                "You are trying to use a diffusion model that is not yet downloaded to your machine.\n\n" +
                "Would you like to exit Play Mode and download the following model?\n\n" +
                $"{model.ModelId}\n\n" +

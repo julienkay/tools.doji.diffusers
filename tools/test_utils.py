@@ -23,4 +23,4 @@ def scheduler_samples():
     Returns:
     - numpy.ndarray: The NumPy array containing thesample values.
     """
-    return load_data_f("..\com.doji.diffusers\Tests\Editor\Resources\scheduler_test_random_samples.txt")
+    return load_data_f("..\tools.doji.diffusers\Tests\Editor\Resources\scheduler_test_random_samples.txt")
