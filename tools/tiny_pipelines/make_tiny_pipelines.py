@@ -61,6 +61,8 @@ PIPELINES = {
 STEPS = 2
 # img2img: diffusers' default strength, and the step count of the img2img fast tests.
 IMG2IMG_STRENGTH = 0.8
+# guidance_rescale of the rescale_noise_cfg test run; 0.7 is the value its paper recommends.
+GUIDANCE_RESCALE = 0.7
 
 
 def save_values(name, values):
@@ -384,6 +386,13 @@ def write_pipeline(name, pipe):
         save_values(f"{prefix}_step_{i}", step)
     save_values(f"{prefix}_image_slice", image_slice(image))
     report(name, image_slice(image), info["expected"])
+
+    # The same run with rescale_noise_cfg.
+    steps.clear()
+    pipe(PROMPT, latents=latents, num_inference_steps=STEPS, guidance_scale=info["guidance"], output_type="pt",
+         guidance_rescale=GUIDANCE_RESCALE, callback_on_step_end=on_step_end)
+    for i, step in enumerate(steps):
+        save_values(f"{prefix}_guidance_rescale_step_{i}", step)
 
     # The img2img timesteps for the default strength.
     pipe.scheduler.set_timesteps(STEPS)

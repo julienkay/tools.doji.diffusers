@@ -84,6 +84,29 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             TestUtils.AssertClose(_steps[0], firstStep, 1e-5f, "latents after step 0 of the second run");
         }
 
+        /// <summary>
+        /// <c>rescale_noise_cfg</c> of diffusers, with the <c>guidance_rescale</c> of the reference run.
+        /// </summary>
+        [Test]
+        public void Latents_MatchDiffusersWithGuidanceRescale() {
+            using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+            var steps = new List<float[]>();
+            _pipeline.Generate(new Parameters() {
+                Prompt = TinyModels.Prompt,
+                Width = Size,
+                Height = Size,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                GuidanceRescale = 0.7f,
+                Latents = latents,
+                Callback = (step, timestep, stepLatents) => steps.Add(stepLatents.DownloadToArray()),
+            });
+            Assert.That(steps.Count, Is.EqualTo(Steps));
+            for (int i = 0; i < Steps; i++) {
+                TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_guidance_rescale_step_{i}"), steps[i], 1e-3f, $"latents after step {i}");
+            }
+        }
+
         [Test]
         public void Image_MatchesDiffusers() {
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_image_slice"), ImageSlice(), 1e-3f, "image slice");
