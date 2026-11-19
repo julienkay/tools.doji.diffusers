@@ -3,85 +3,19 @@
   "models": [
     {
       "id": "julienkay/tiny-stable-diffusion-1-pipe-onnx",
-      "revision": "87731bfeaeaa067225e4d465cb8a43251f6bcd72",
-      "files": [
-        { "path": "model_index.json" },
-        { "path": "scheduler/scheduler_config.json" },
-        { "path": "text_encoder/config.json" },
-        { "path": "text_encoder/model.onnx" },
-        { "path": "tokenizer/merges.txt" },
-        { "path": "tokenizer/special_tokens_map.json" },
-        { "path": "tokenizer/tokenizer_config.json" },
-        { "path": "tokenizer/vocab.json" },
-        { "path": "unet/config.json" },
-        { "path": "unet/model.onnx" },
-        { "path": "vae_decoder/config.json" },
-        { "path": "vae_decoder/model.onnx" },
-        { "path": "vae_encoder/config.json" },
-        { "path": "vae_encoder/model.onnx" }
-      ]
+      "revision": "87731bfeaeaa067225e4d465cb8a43251f6bcd72"
     },
     {
       "id": "julienkay/tiny-stable-diffusion-2-pipe-onnx",
-      "revision": "a94652c9023b1732e78f5abcd2ce95266fef4f3e",
-      "files": [
-        { "path": "model_index.json" },
-        { "path": "scheduler/scheduler_config.json" },
-        { "path": "text_encoder/config.json" },
-        { "path": "text_encoder/model.onnx" },
-        { "path": "tokenizer/merges.txt" },
-        { "path": "tokenizer/special_tokens_map.json" },
-        { "path": "tokenizer/tokenizer_config.json" },
-        { "path": "tokenizer/vocab.json" },
-        { "path": "unet/config.json" },
-        { "path": "unet/model.onnx" },
-        { "path": "vae_decoder/config.json" },
-        { "path": "vae_decoder/model.onnx" },
-        { "path": "vae_encoder/config.json" },
-        { "path": "vae_encoder/model.onnx" }
-      ]
+      "revision": "a94652c9023b1732e78f5abcd2ce95266fef4f3e"
     },
     {
       "id": "julienkay/tiny-stable-diffusion-xl-pipe-onnx",
-      "revision": "ceeef64525dc98ec1af2ee0247be16c9700d6f35",
-      "files": [
-        { "path": "model_index.json" },
-        { "path": "scheduler/scheduler_config.json" },
-        { "path": "text_encoder/config.json" },
-        { "path": "text_encoder/model.onnx" },
-        { "path": "text_encoder_2/config.json" },
-        { "path": "text_encoder_2/model.onnx" },
-        { "path": "tokenizer/merges.txt" },
-        { "path": "tokenizer/special_tokens_map.json" },
-        { "path": "tokenizer/tokenizer_config.json" },
-        { "path": "tokenizer/vocab.json" },
-        { "path": "tokenizer_2/merges.txt" },
-        { "path": "tokenizer_2/special_tokens_map.json" },
-        { "path": "tokenizer_2/tokenizer_config.json" },
-        { "path": "tokenizer_2/vocab.json" },
-        { "path": "unet/config.json" },
-        { "path": "unet/model.onnx" },
-        { "path": "vae_decoder/config.json" },
-        { "path": "vae_decoder/model.onnx" },
-        { "path": "vae_encoder/config.json" },
-        { "path": "vae_encoder/model.onnx" }
-      ]
+      "revision": "ceeef64525dc98ec1af2ee0247be16c9700d6f35"
     },
     {
       "id": "julienkay/sd-turbo",
-      "revision": "3c071e3da77c6e88ec2f174a185ce76ddd801c2a",
-      "files": [
-        { "path": "model_index.json" },
-        { "path": "scheduler/scheduler_config.json" },
-        { "path": "tokenizer/merges.txt" },
-        { "path": "tokenizer/special_tokens_map.json" },
-        { "path": "tokenizer/tokenizer_config.json" },
-        { "path": "tokenizer/vocab.json" },
-        { "path": "text_encoder/model.onnx", "label": "SD-Turbo Text Encoder" },
-        { "path": "unet/model.onnx", "label": "SD-Turbo UNet" },
-        { "path": "vae_decoder/model.onnx", "label": "SD-Turbo VAE Decoder" },
-        { "path": "vae_encoder/model.onnx", "label": "SD-Turbo VAE Encoder" }
-      ]
+      "revision": "3c071e3da77c6e88ec2f174a185ce76ddd801c2a"
     },
     {
       "id": "julienkay/stable-diffusion-v1-5",
