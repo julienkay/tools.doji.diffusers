@@ -79,6 +79,19 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             Tensor<float> output = decoder.Execute(latents);
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_vae_decoder_output"), output.DownloadToArray(), 1e-3f, "vae decoder output");
         }
+
+        /// <summary>
+        /// The encoder gets the input image of the official img2img fast tests, normalized to [-1, 1].
+        /// Its latent is the mean of the latent distribution.
+        /// </summary>
+        [Test]
+        public void VaeEncoder_MatchesOnnxRuntime() {
+            float[] image = TestUtils.LoadFromFile($"{Prefix}_img2img_image").Select(v => v * 2f - 1f).ToArray();
+            using VaeEncoder encoder = PretrainedFiles.Complete(VaeEncoder.FromPretrainedAsync(PretrainedFiles.Open(Model), Backend));
+            using Tensor<float> sample = new Tensor<float>(new TensorShape(1, 3, 32, 32), image);
+            Tensor<float> output = encoder.Execute(sample);
+            TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_vae_encoder_output"), output.DownloadToArray(), 1e-3f, "vae encoder output");
+        }
     }
 
     public class TinyComponentTestSD : TinyComponentTest {

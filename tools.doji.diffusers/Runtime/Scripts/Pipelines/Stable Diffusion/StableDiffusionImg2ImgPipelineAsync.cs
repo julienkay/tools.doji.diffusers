@@ -18,11 +18,11 @@ namespace Doji.AI.Diffusers {
             // set timesteps
             Scheduler.SetTimesteps(numInferenceSteps);
 
-            ImageProcessor.PreProcess(image);
-
             bool doClassifierFreeGuidance = guidanceScale > 1.0f;
 
             Tensor<float> promptEmbeds = await EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt);
+
+            image = ImageProcessor.PreProcess(image);
 
             // encode the init image into latents and scale the latents
             Tensor<float> initLatents = VaeEncoder.Execute(image);
@@ -34,22 +34,16 @@ namespace Doji.AI.Diffusers {
                 initLatents = _ops.Repeat(initLatents, numImagesPerPrompt, axis: 0);
             }
 
-            // get the original timestep using initTimestep
-            int offset = Scheduler.Config.StepsOffset ?? 0;
-            int initTimestep = (int)MathF.Floor(numInferenceSteps * strength) + offset;
-            initTimestep = Math.Min(initTimestep, numInferenceSteps);
-
-            float[] timesteps = Scheduler.GetTimestepsFromEnd(initTimestep);
-            timesteps = timesteps.Repeat(batchSize * numImagesPerPrompt);
-            using Tensor<float> timestepsT = new Tensor<float>(new TensorShape(batchSize * numImagesPerPrompt), timesteps);
+            // get the timesteps of the image-to-image schedule
+            (float[] timesteps, int _) = GetImg2ImgTimesteps(numInferenceSteps, strength);
+            int numLatents = batchSize * numImagesPerPrompt;
+            using Tensor<float> latentTimestep = new Tensor<float>(new TensorShape(numLatents), ArrayUtils.Full(numLatents, timesteps[0]));
 
             // add noise to latents using the timesteps
             var noise = _ops.RandomNormal(initLatents.shape, 0, 1, seed.Value);
-            initLatents = Scheduler.AddNoise(initLatents, noise, timestepsT);
+            initLatents = Scheduler.AddNoise(initLatents, noise, latentTimestep);
 
             latents = initLatents;
-            int tStart = Math.Max(numInferenceSteps - initTimestep + offset, 0);
-            timesteps = Scheduler.GetTimesteps()[tStart..];
 
             int i = 0;
             foreach (float t in timesteps) {
@@ -85,7 +79,7 @@ namespace Doji.AI.Diffusers {
                 i++;
             }
 
-            Tensor<float> result = _ops.Div(latents, 0.18215f);
+            Tensor<float> result = _ops.Div(latents, VaeDecoder.Config.ScalingFactor ?? 0.18215f);
 
             // batch decode
             if (batchSize > 1) {

@@ -95,9 +95,9 @@ namespace Doji.AI.Diffusers {
             Scheduler.SetTimesteps(numInferenceSteps);
             Profiler.EndSample();
 
-            float[] timesteps = GetTimesteps();
-            timesteps = timesteps.Repeat(batchSize * numImagesPerPrompt);
-            using Tensor<float> latentTimestep = new Tensor<float>(new TensorShape(batchSize * numImagesPerPrompt), ArrayUtils.Full(batchSize * numImagesPerPrompt, timesteps[0]));
+            (float[] timesteps, int numSteps) = GetImg2ImgTimesteps(numInferenceSteps, strength);
+            int numLatents = batchSize * numImagesPerPrompt;
+            using Tensor<float> latentTimestep = new Tensor<float>(new TensorShape(numLatents), ArrayUtils.Full(numLatents, timesteps[0]));
 
             // Prepare latent variables
             latents = PrepareLatents(latentTimestep);
@@ -124,7 +124,7 @@ namespace Doji.AI.Diffusers {
 
             // Denoising loop
             Profiler.BeginSample($"Denoising Loop");
-            int numWarmupSteps = Scheduler.TimestepsLength - numInferenceSteps * Scheduler.Order;
+            int numWarmupSteps = Math.Max(timesteps.Length - numSteps * Scheduler.Order, 0);
             int i = 0;
             foreach (float t in timesteps) {
                 // expand the latents if doing classifier free guidance
@@ -169,7 +169,7 @@ namespace Doji.AI.Diffusers {
                 latents = schedulerOutput.PrevSample;
                 Profiler.EndSample();
 
-                if (i == Scheduler.TimestepsLength - 1 || ((i + 1) > numWarmupSteps && (i + 1) % Scheduler.Order == 0)) {
+                if (i == timesteps.Length - 1 || ((i + 1) > numWarmupSteps && (i + 1) % Scheduler.Order == 0)) {
                     int stepIdx = i / Scheduler.Order;
                     if (callback != null) {
                         Profiler.BeginSample($"{GetType()} Callback");
@@ -314,14 +314,6 @@ namespace Doji.AI.Diffusers {
                 PooledPromptEmbeds = pooledPromptEmbeds,
                 NegativePooledPromptEmbeds = negativePooledPromptEmbeds
             };
-        }
-
-        private float[] GetTimesteps() {
-            // get the original timestep using init_timestep
-            int initTimestep = Math.Min((int)MathF.Floor(numInferenceSteps * strength), numInferenceSteps);
-            int tStart = Math.Max(numInferenceSteps - initTimestep, 0);
-            numInferenceSteps = Math.Max(numInferenceSteps - initTimestep, 0);
-            return Scheduler.GetTimesteps()[(tStart * Scheduler.Order)..];
         }
 
         private Tensor<float> PrepareLatents(Tensor<float> timestep) {

@@ -268,6 +268,21 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// The timesteps of an image-to-image pipeline, as diffusers' <c>get_timesteps</c> computes them:
+        /// the last <c>numInferenceSteps * strength</c> steps of the schedule that
+        /// <see cref="Scheduler.SetTimesteps(int)"/> made. Also sets the begin index of the scheduler.
+        /// </summary>
+        /// <returns>The timesteps and the number of denoising steps that remain.</returns>
+        protected (float[] timesteps, int numInferenceSteps) GetImg2ImgTimesteps(int numInferenceSteps, float strength) {
+            // get the original timestep using init_timestep
+            int initTimestep = Math.Min((int)(numInferenceSteps * strength), numInferenceSteps);
+            int tStart = Math.Max(numInferenceSteps - initTimestep, 0);
+            float[] timesteps = Scheduler.GetTimesteps()[(tStart * Scheduler.Order)..];
+            Scheduler.SetBeginIndex(tStart * Scheduler.Order);
+            return (timesteps, numInferenceSteps - tStart);
+        }
+
+        /// <summary>
         /// The batch size of a prompt, as diffusers' <c>encode_prompt</c> computes it: 1 for one prompt,
         /// the number of prompts for a batch, or dim 0 of <paramref name="promptEmbeds"/> without a prompt.
         /// </summary>

@@ -35,10 +35,16 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `Unet` finds its `timestep` input by name. Before, it used the second input, so a model with another input order failed the data type check.
 - `Unet`, `TextEncoder`, `VaeEncoder` and `VaeDecoder` throw an `ObjectDisposedException` for a disposed input. Before, the model read freed memory and returned wrong values with no error.
 - `VaeEncoder` supports encoders exported by optimum, which output `latent_parameters` instead of `latent_sample`. It uses the mean of the latent distribution.
+- `StableDiffusionImg2ImgPipeline` replaced the `Ops` instance that it shares with its scheduler, so the noise that the scheduler added to the image latents was never computed. The denoising loop started from zero latents in the first run and from stale memory in later runs.
+- The img2img pipelines compute their timesteps as diffusers' `get_timesteps` does, and set the begin index of schedulers that have one (`EulerDiscreteScheduler`, `EulerAncestralDiscreteScheduler`, `LCMScheduler`). Before, `StableDiffusionImg2ImgPipeline` added `steps_offset` to the step count, which gave the wrong first timestep.
+- `StableDiffusionXLImg2ImgPipeline` called its callback only with a strength of 1, and changed `NumInferenceSteps` of the given parameters.
+- The img2img pipelines accept input images of any size that is a multiple of the VAE scale factor. Before, they accepted only 512x512 images.
+- `StableDiffusionImg2ImgPipeline` and `StableDiffusionPipeline` scale the latents with the VAE `scaling_factor` before decoding, as the SDXL pipelines do. `StableDiffusionImg2ImgPipeline.GenerateAsync` uses the preprocessed image and encodes the prompt before the image, as diffusers does.
 
 ### Tests
 
 - The tests use tiny random-weight pipelines instead of the full Stable Diffusion models. Each one has the dummy components of an official diffusers 0.43 fast test for SD 1.x, SD 2.x and SDXL, exported to ONNX (`julienkay/tiny-stable-diffusion-1-pipe-onnx`, `-2-pipe-onnx`, `-xl-pipe-onnx`). The tests compare each step, the image and each component with the diffusers library, and the image with the expected slice of the official test, at its tolerance. `tools/tiny_pipelines/make_tiny_pipelines.py` makes the pipelines and the reference data.
+- Img2img tests for the three tiny pipelines: the VAE encoder against onnxruntime, the timesteps against diffusers, and the output size and determinism. The noise of the Unity RNG differs from torch, so the output image is not compared with diffusers.
 
 ## [0.3.6] - 2026-02-20
 

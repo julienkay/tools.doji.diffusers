@@ -173,6 +173,12 @@ namespace Doji.AI.Diffusers {
         public abstract void SetTimesteps(int numInferenceSteps);
 
         /// <summary>
+        /// Sets the index of the first timestep, for pipelines that start inside the schedule (img2img).
+        /// Schedulers without a begin index ignore it, as diffusers checks for <c>set_begin_index</c>.
+        /// </summary>
+        public virtual void SetBeginIndex(int beginIndex) { }
+
+        /// <summary>
         /// Predict the sample from the previous timestep by reversing the SDE.
         /// This function propagates the diffusion process from the learned model
         /// outputs (most often the predicted noise).

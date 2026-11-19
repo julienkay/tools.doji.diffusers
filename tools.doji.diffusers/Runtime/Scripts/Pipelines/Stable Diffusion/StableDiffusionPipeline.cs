@@ -123,7 +123,7 @@ namespace Doji.AI.Diffusers {
             Profiler.EndSample();
 
             Profiler.BeginSample($"Scale Latents");
-            Tensor<float> result = _ops.Div(latents, 0.18215f);
+            Tensor<float> result = _ops.Div(latents, VaeDecoder.Config.ScalingFactor ?? 0.18215f);
             Profiler.EndSample();
 
             // batch decode

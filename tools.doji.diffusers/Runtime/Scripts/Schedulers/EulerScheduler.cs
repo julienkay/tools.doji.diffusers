@@ -32,6 +32,11 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         protected int? BeginIndex { get; set; }
 
+        /// <inheritdoc/>
+        public override void SetBeginIndex(int beginIndex) {
+            BeginIndex = beginIndex;
+        }
+
         public EulerScheduler(SchedulerConfig config, BackendType backend = BackendType.GPUCompute) : base(config, backend) { }
 
         protected void Initialize() {

@@ -27,7 +27,6 @@ namespace Doji.AI.Diffusers {
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend)
         {
             VaeEncoder = vaeEncoder;
-            _ops = new Ops(backend);
         }
 
         public override Parameters GetDefaultParameters() {
@@ -59,15 +58,15 @@ namespace Doji.AI.Diffusers {
             Scheduler.SetTimesteps(numInferenceSteps);
             Profiler.EndSample();
 
-            // Preprocess image
-            Profiler.BeginSample($"Preprocess image");
-            image = ImageProcessor.PreProcess(image);
-            Profiler.EndSample();
-
             bool doClassifierFreeGuidance = guidanceScale > 1.0f;
 
             Profiler.BeginSample("Encode Prompt(s)");
             var embeddings = EncodePrompt(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt);
+            Profiler.EndSample();
+
+            // Preprocess image
+            Profiler.BeginSample($"Preprocess image");
+            image = ImageProcessor.PreProcess(image);
             Profiler.EndSample();
 
             // encode the init image into latents and scale the latents
@@ -80,24 +79,18 @@ namespace Doji.AI.Diffusers {
                 initLatents = _ops.Repeat(initLatents, numImagesPerPrompt, axis: 0);
             }
 
-            // get the original timestep using initTimestep
-            int offset = Scheduler.Config.StepsOffset ?? 0;
-            int initTimestep = (int)MathF.Floor(numInferenceSteps * strength) + offset;
-            initTimestep = Math.Min(initTimestep, numInferenceSteps);
-
-            float[] timesteps = Scheduler.GetTimestepsFromEnd(initTimestep);
-            timesteps = timesteps.Repeat(batchSize * numImagesPerPrompt);
-            using Tensor<float> timestepsT = new Tensor<float>(new TensorShape(batchSize * numImagesPerPrompt), timesteps);
+            // get the timesteps of the image-to-image schedule
+            (float[] timesteps, int _) = GetImg2ImgTimesteps(numInferenceSteps, strength);
+            int numLatents = batchSize * numImagesPerPrompt;
+            using Tensor<float> latentTimestep = new Tensor<float>(new TensorShape(numLatents), ArrayUtils.Full(numLatents, timesteps[0]));
 
             // add noise to latents using the timesteps
             Profiler.BeginSample("Generate Noise");
             Tensor<float> noise = _ops.RandomNormal(initLatents.shape, 0, 1, seed.Value);
-            initLatents = Scheduler.AddNoise(initLatents, noise, timestepsT);
+            initLatents = Scheduler.AddNoise(initLatents, noise, latentTimestep);
             Profiler.EndSample();
 
             latents = initLatents;
-            int tStart = Math.Max(numInferenceSteps - initTimestep + offset, 0);
-            timesteps = Scheduler.GetTimesteps()[tStart..];
 
             Profiler.BeginSample($"Denoising Loop");
             int i = 0;
@@ -146,7 +139,7 @@ namespace Doji.AI.Diffusers {
             Profiler.EndSample();
 
             Profiler.BeginSample($"Scale Latents");
-            Tensor<float> result = _ops.Div(latents, 0.18215f);
+            Tensor<float> result = _ops.Div(latents, VaeDecoder.Config.ScalingFactor ?? 0.18215f);
             Profiler.EndSample();
 
             // batch decode

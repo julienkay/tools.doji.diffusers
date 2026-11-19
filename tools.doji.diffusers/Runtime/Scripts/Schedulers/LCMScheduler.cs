@@ -28,6 +28,11 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         protected int? BeginIndex { get; set; }
 
+        /// <inheritdoc/>
+        public override void SetBeginIndex(int beginIndex) {
+            BeginIndex = beginIndex;
+        }
+
         public LCMScheduler(SchedulerConfig config, BackendType backend) : base(config, backend) {
             Config.NumTrainTimesteps ??= 1000;
             Config.BetaStart ??= 0.00085f;

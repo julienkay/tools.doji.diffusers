@@ -68,7 +68,7 @@ namespace Doji.AI.Diffusers {
                 i++;
             }
 
-            Tensor<float> result = _ops.Div(latents, 0.18215f);
+            Tensor<float> result = _ops.Div(latents, VaeDecoder.Config.ScalingFactor ?? 0.18215f);
 
             // batch decode
             if (batchSize > 1) {

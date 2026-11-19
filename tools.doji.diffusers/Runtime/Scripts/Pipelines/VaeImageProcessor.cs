@@ -18,6 +18,7 @@ namespace Doji.AI.Diffusers {
         internal Ops _ops;
 
         private bool _doNormalize;
+        private int _vaeScaleFactor;
 
         /// <param name="doResize">
         /// Whether to downscale the image's (height, width) dimensions to multiples of <paramref name="vaeScaleFactor"/>.
@@ -40,6 +41,7 @@ namespace Doji.AI.Diffusers {
             BackendType backend = BackendType.GPUCompute)
         {
             _doNormalize = doNormalize;
+            _vaeScaleFactor = vaeScaleFactor;
             if (doConvertRgb && doConvertGrayscale) {
                 doConvertRgb = false;
                 throw new ArgumentException("`do_convert_rgb` and `do_convert_grayscale` can not both be set to `True`," +
@@ -54,8 +56,12 @@ namespace Doji.AI.Diffusers {
             int height = -1,
             int width = -1)
         {
-            if (image.shape != new TensorShape(1, 3, 512, 512)) {
-                throw new NotImplementedException("Image resizing not implemented yet. Make sure to pass a 512x512 RGB texture as an input image.");
+            TensorShape shape = image.shape;
+            if (shape.rank != 4 || shape[1] != 3) {
+                throw new ArgumentException($"Expected an RGB image of shape (batch, 3, height, width), got {shape}.", nameof(image));
+            }
+            if (shape[2] % _vaeScaleFactor != 0 || shape[3] % _vaeScaleFactor != 0) {
+                throw new NotImplementedException($"Image resizing not implemented yet. Make sure the height and width of the input image are multiples of {_vaeScaleFactor}, got {shape[2]}x{shape[3]}.");
             }
 
             // expected range [0,1], normalize to [-1,1]
