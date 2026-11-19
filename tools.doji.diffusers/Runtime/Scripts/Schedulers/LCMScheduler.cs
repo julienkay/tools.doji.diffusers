@@ -11,7 +11,7 @@ namespace Doji.AI.Diffusers {
     /// denoising diffusion probabilistic models (DDPMs) with
     /// non-Markovian guidance.
     /// </summary>
-    public class LCMScheduler : SchedulerFloat, IDisposable {
+    public class LCMScheduler : Scheduler {
 
         public float[] Betas { get; private set; }
         public float FinalAlphaCumprod { get; private set; }

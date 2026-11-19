@@ -8,7 +8,7 @@ namespace Doji.AI.Diffusers {
 
     public enum AlphaTransform { Cosine, Exp }
 
-    public class PNDMScheduler : SchedulerInt {
+    public class PNDMScheduler : Scheduler {
 
         public Tensor<float> Betas { get; private set; }
         public Tensor<float> Alphas { get; private set; }
@@ -50,7 +50,7 @@ namespace Doji.AI.Diffusers {
             // mainly at formula (9), (12), (13) and the Algorithm 2.
             PndmOrder = 4;
             NumInferenceSteps = 0;
-            Timesteps = Arange(0, NumTrainTimesteps).Reverse();
+            Timesteps = ArangeF(0, NumTrainTimesteps).Reverse();
         }
 
         /// <inheritdoc/>
@@ -58,12 +58,13 @@ namespace Doji.AI.Diffusers {
             NumInferenceSteps = numInferenceSteps;
 
             // "linspace", "leading", "trailing" corresponds to annotation of Table 2. of https://arxiv.org/abs/2305.08891
+            int[] timesteps;
             if (TimestepSpacing == Spacing.Linspace) {
-                Timesteps = GetTimeStepsLinspace();
+                timesteps = GetTimeStepsLinspace();
             } else if (TimestepSpacing == Spacing.Leading) {
-                Timesteps = GetTimeStepsLeading();
+                timesteps = GetTimeStepsLeading();
             } else if (TimestepSpacing == Spacing.Trailing) {
-                Timesteps = GetTimeStepsTrailing();
+                timesteps = GetTimeStepsTrailing();
             } else {
                 throw new ArgumentException($"{TimestepSpacing} is not supported. Please choose one of {string.Join(", ", Enum.GetNames(typeof(Spacing)))}.");
             }
@@ -74,18 +75,18 @@ namespace Doji.AI.Diffusers {
                 // produce better results. When using PNDM with SkipPrkSteps the implementation
                 // is based on crowsonkb's PLMS sampler implementation: https://github.com/CompVis/latent-diffusion/pull/51
                 PlmsTimesteps = Concatenate(
-                    Timesteps[..^1],
-                    Timesteps[^2..^1],
-                    Timesteps[^1..])
+                    timesteps[..^1],
+                    timesteps[^2..^1],
+                    timesteps[^1..])
                     .Reverse();
-                Timesteps = PlmsTimesteps;
+                Timesteps = ToFloat(PlmsTimesteps);
             } else {
                 int[] tileArray = new int[] { 0, NumTrainTimesteps / NumInferenceSteps / 2 }.Tile(PndmOrder);
-                PrkTimesteps = Timesteps[^PndmOrder..].Repeat(2).Add(tileArray);
+                PrkTimesteps = timesteps[^PndmOrder..].Repeat(2).Add(tileArray);
                 PrkTimesteps = PrkTimesteps[..^1].Repeat(2)[1..^1].Reverse();
-                PlmsTimesteps = Timesteps[..^3].Reverse();
+                PlmsTimesteps = timesteps[..^3].Reverse();
 
-                Timesteps = PrkTimesteps.Concatenate(PlmsTimesteps);
+                Timesteps = ToFloat(PrkTimesteps.Concatenate(PlmsTimesteps));
             }
 
             ClearEts();

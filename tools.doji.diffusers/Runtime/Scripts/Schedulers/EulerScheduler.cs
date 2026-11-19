@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace Doji.AI.Diffusers {
 
-    public abstract class EulerScheduler : SchedulerFloat {
+    public abstract class EulerScheduler : Scheduler {
 
         public float[] Betas { get; private set; }
         internal float[] Sigmas { get; set; }
@@ -96,9 +96,9 @@ namespace Doji.AI.Diffusers {
             if (TimestepSpacing == Spacing.Linspace) {
                 Timesteps = GetTimeStepsLinspaceF().Reverse();
             } else if (TimestepSpacing == Spacing.Leading) {
-                Timesteps = GetTimeStepsLeadingF().Reverse();
+                Timesteps = ToFloat(GetTimeStepsLeading()).Reverse();
             } else if (TimestepSpacing == Spacing.Trailing) {
-                Timesteps = GetTimeStepsTrailingF().Reverse();
+                Timesteps = ToFloat(GetTimeStepsTrailing()).Reverse();
             } else {
                 throw new ArgumentException($"{TimestepSpacing} is not supported. Please choose one of {string.Join(", ", Enum.GetNames(typeof(Spacing)))}.");
             }

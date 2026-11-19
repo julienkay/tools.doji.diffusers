@@ -4,7 +4,7 @@ using System;
 
 namespace Doji.AI.Diffusers {
 
-    public class DDIMScheduler : SchedulerInt {
+    public class DDIMScheduler : Scheduler {
 
         public float[] Betas { get; private set; }
         public float FinalAlphaCumprod { get; private set; }
@@ -44,7 +44,7 @@ namespace Doji.AI.Diffusers {
             FinalAlphaCumprod = SetAlphaToOne ? 1.0f : AlphasCumprodF[0];
 
             NumInferenceSteps = 0;
-            Timesteps = Arange(0, NumTrainTimesteps).Reverse();
+            Timesteps = ArangeF(0, NumTrainTimesteps).Reverse();
         }
 
         /// <summary>
@@ -93,11 +93,11 @@ namespace Doji.AI.Diffusers {
 
             // "linspace", "leading", "trailing" corresponds to annotation of Table 2. of https://arxiv.org/abs/2305.08891
             if (TimestepSpacing == Spacing.Linspace) {
-                Timesteps = GetTimeStepsLinspace().Reverse();
+                Timesteps = ToFloat(GetTimeStepsLinspace().Reverse());
             } else if (TimestepSpacing == Spacing.Leading) {
-                Timesteps = GetTimeStepsLeading().Reverse();
+                Timesteps = ToFloat(GetTimeStepsLeading().Reverse());
             } else if (TimestepSpacing == Spacing.Trailing) {
-                Timesteps = GetTimeStepsTrailing().Reverse();
+                Timesteps = ToFloat(GetTimeStepsTrailing().Reverse());
             } else {
                 throw new ArgumentException($"{TimestepSpacing} is not supported. Please choose one of {string.Join(", ", Enum.GetNames(typeof(Spacing)))}.");
             }

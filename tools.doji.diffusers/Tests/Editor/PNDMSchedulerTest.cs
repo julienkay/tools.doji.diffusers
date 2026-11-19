@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using System.Collections;
+using System.Linq;
 using Unity.InferenceEngine;
 using UnityEngine.TestTools.Utils;
 using static Doji.AI.Diffusers.Scheduler;
@@ -106,7 +107,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             };
             using var scheduler = new PNDMScheduler(config);
             scheduler.SetTimesteps(10);
-            return scheduler.Timesteps;
+            return scheduler.Timesteps.Select(t => (int)t).ToArray();
         }
 
         [Test]

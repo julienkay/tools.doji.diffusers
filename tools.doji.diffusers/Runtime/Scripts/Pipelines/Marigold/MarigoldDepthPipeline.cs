@@ -3,7 +3,7 @@ using System;
 using System.Linq;
 using Unity.InferenceEngine;
 using UnityEngine;
-using UnityEngine.Profiling;
+using System.Threading.Tasks;
 
 namespace Doji.AI.Diffusers {
 
@@ -70,8 +70,6 @@ namespace Doji.AI.Diffusers {
 
         public enum PredictionType { Depth, Normals }
 
-        public VaeEncoder VaeEncoder { get; protected set; }
-
 #pragma warning disable IDE1006 // Naming Styles
 
         /* Parameters accessors for convenience
@@ -114,9 +112,8 @@ namespace Doji.AI.Diffusers {
             ClipTokenizer tokenizer,
             Scheduler scheduler,
             Unet unet,
-            BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend)
+            BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend, vaeEncoder)
         {
-            VaeEncoder = vaeEncoder;
             ImageProcessor = new MarigoldImageProcessor(VaeScaleFactor);
         }
 
@@ -158,7 +155,7 @@ namespace Doji.AI.Diffusers {
             return Generate(p);
         }
 
-        public override Tensor<float> Generate(Parameters parameters) {
+        protected override Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
             InitGenerate(parameters);
 
             // 2. Prepare empty text conditioning.
@@ -206,63 +203,11 @@ namespace Doji.AI.Diffusers {
             int numImages = 1;
             for (int i = 0; i < numImages * ensembleSize; i += batchSize) {
 
-                /*
-                // expand the latents if doing classifier free guidance
-                Tensor<float> latentModelInput = doClassifierFreeGuidance ? _ops.Concatenate(latents, latents, 0) : latents;
-                latentModelInput = Scheduler.ScaleModelInput(latentModelInput, t);
-
-                // predict the noise residual
-                Profiler.BeginSample("Prepare Timestep Tensor");
-                using Tensor timestep = Unet.CreateTimestep(new TensorShape(batchSize), t);
-                Profiler.EndSample();
-
-                _ops.ExecuteCommandBufferAndClear();
-
-                Profiler.BeginSample("Execute Unet");
-                Tensor<float> noisePred = Unet.Execute(
-                    latentModelInput,
-                    timestep,
-                    promptEmbeds.PromptEmbeds,
-                    addTextEmbeds,
-                    addTimeIds
-                );
-                Profiler.EndSample();
-
-                // perform guidance
-                if (doClassifierFreeGuidance) {
-                    Profiler.BeginSample("Extend Predicted Noise For Classifier-Free Guidance");
-                    (var noisePredUncond, var noisePredText) = _ops.SplitHalf(noisePred, axis: 0);
-                    var tmp = _ops.Sub(noisePredText, noisePredUncond);
-                    var tmp2 = _ops.Mul(guidanceScale, tmp);
-                    noisePred = _ops.Add(noisePredUncond, tmp2);
-                    if (Math.Abs(guidanceRescale) > 0.0f) {
-                        // Based on 3.4. in https://arxiv.org/pdf/2305.08891.pdf
-                        noisePred = RescaleNoiseCfg(noisePred, noisePredText, guidanceRescale);
-                    }
-                    Profiler.EndSample();
-                }
-
-                // compute the previous noisy sample x_t -> x_t-1
-                Profiler.BeginSample($"{Scheduler.GetType().Name}.Step");
-                var stepArgs = new Scheduler.StepArgs(noisePred, t, latents, eta, generator: generator);
-                var schedulerOutput = Scheduler.Step(stepArgs);
-                latents = schedulerOutput.PrevSample;
-                Profiler.EndSample();
-
-                if (i == Scheduler.TimestepsLength - 1 || ((i + 1) > numWarmupSteps && (i + 1) % Scheduler.Order == 0)) {
-                    int stepIdx = i / Scheduler.Order;
-                    if (callback != null) {
-                        Profiler.BeginSample($"{GetType()} Callback");
-                        _ops.ExecuteCommandBufferAndClear();
-                        callback.Invoke(i / Scheduler.Order, t, latents);
-                        Profiler.EndSample();
-                    }
-                }*/
 
                 i++;
             }
 
-            return null;
+            return Task.FromResult<Tensor<float>>(null);
         }
 
         private (Tensor<float>, Tensor<float>) PrepareLatents() {
@@ -405,7 +350,7 @@ namespace Doji.AI.Diffusers {
             var batchEmptyTextEmbed = _emptyTextEmbedding;
             // batch_empty_text_embed = self.empty_text_embed.repeat((rgb_latent.shape[0], 1, 1))  # [B, 2, 1024]
 
-            foreach (float t in Scheduler) {
+            foreach (float t in Scheduler.Timesteps) {
                 using Tensor timestep = Unet.CreateTimestep(new TensorShape(_batchSize), t);
 
                 var unetInput = _ops.Concatenate(rgbLatent, depthLatents, 1); // this order is important
@@ -487,12 +432,8 @@ namespace Doji.AI.Diffusers {
         }
         public override void Dispose() {
             base.Dispose();
-            VaeEncoder?.Dispose();
             _emptyTextEmbedding?.Dispose();
         }
 
-        internal override Embeddings EncodePrompt(Transformers.Input prompt, int numImagesPerPrompt, bool doClassifierFreeGuidance, Transformers.Input negativePrompt = null, Tensor<float> promptEmbeds = null, Tensor<float> negativePromptEmbeds = null, Tensor<float> pooledPromptEmbeds = null, Tensor<float> negativePooledPromptEmbeds = null) {
-            throw new NotImplementedException();
-        }
     }
 }

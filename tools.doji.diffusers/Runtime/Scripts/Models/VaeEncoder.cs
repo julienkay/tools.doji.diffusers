@@ -1,57 +1,28 @@
-using System;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
 namespace Doji.AI.Diffusers {
 
-    public class VaeEncoder : IModel<VaeConfig>, IDisposable {
+    public class VaeEncoder : ModelRunner, IModel<VaeConfig> {
 
         public VaeConfig Config { get; }
 
-        /// <summary>
-        /// Which <see cref="BackendType"/> to run the model with.
-        /// </summary>
-        private BackendType Backend { get; set; } = BackendType.GPUCompute;
-
-        /// <summary>
-        /// The runtime model.
-        /// </summary>
-        private Model _model;
-
-        private Worker _worker;
-
-        public VaeEncoder(Model model, VaeConfig config, BackendType backend = BackendType.GPUCompute) {
+        public VaeEncoder(Model model, VaeConfig config, BackendType backend = BackendType.GPUCompute)
+            : base(UseLatentMean(model, config ?? new VaeConfig()), backend, layersPerFrame: 50) {
             Config = config ?? new VaeConfig();
-            Backend = backend;
-            InitializeNetwork(model);
-        }
-
-        private void InitializeNetwork(Model vaeEncoder) {
-            if (vaeEncoder == null) {
-                throw new ArgumentException("VaeEncoder Model was null", nameof(vaeEncoder));
-            }
-
-            _model = UseLatentMean(vaeEncoder);
-            _worker = new Worker(_model, Backend);
         }
 
         /// <summary>
-        /// Encodes the image.
+        /// Encodes the image into the mean of its latent distribution.
         /// </summary>
         public Tensor<float> Execute(Tensor<float> sample) {
-            if (sample is null) {
-                throw new ArgumentNullException(nameof(sample));
-            }
-            if (_model == null) {
-                throw new NullReferenceException($"{nameof(_model)} was null");
-            }
-            if (_worker == null) {
-                throw new NullReferenceException($"{nameof(_worker)} was null");
-            }
+            return Complete(ExecuteAsync(sample, sync: true));
+        }
 
-            Ops.ThrowIfDisposed(sample);
-            _worker.Schedule(sample);
-            return _worker.PeekOutput(0) as Tensor<float>;
+        public async Task<Tensor<float>> ExecuteAsync(Tensor<float> sample, bool sync = false) {
+            SetInput(0, sample);
+            await RunAsync(sync);
+            return Worker.PeekOutput(0) as Tensor<float>;
         }
 
         /// <summary>
@@ -61,7 +32,10 @@ namespace Doji.AI.Diffusers {
         /// along the channels). For those, the latent is the mean, like diffusers'
         /// retrieve_latents with sample_mode "argmax".
         /// </summary>
-        private Model UseLatentMean(Model model) {
+        private static Model UseLatentMean(Model model, VaeConfig config) {
+            if (model == null) {
+                return null;
+            }
             bool hasParameters = model.outputs.Exists(o => o.name == "latent_parameters");
             bool hasSample = model.outputs.Exists(o => o.name == "latent_sample");
             if (!hasParameters || hasSample) {
@@ -71,7 +45,7 @@ namespace Doji.AI.Diffusers {
             var graph = new FunctionalGraph();
             FunctionalTensor[] inputs = graph.AddInputs(model);
             FunctionalTensor parameters = Functional.Forward(model, inputs)[index];
-            int latentChannels = Config.LatentChannels > 0 ? Config.LatentChannels : 4;
+            int latentChannels = config.LatentChannels > 0 ? config.LatentChannels : 4;
             FunctionalTensor mean = parameters.Narrow(1, 0, latentChannels);
             return graph.Compile(mean);
         }
@@ -81,10 +55,6 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         internal static Task<VaeEncoder> FromPretrainedAsync(PretrainedFiles files, BackendType backend) {
             return IModel<VaeConfig>.FromPretrainedAsync<VaeEncoder>(files, DiffusionModel.VaeEncoder, DiffusionModel.VaeEncoderConfig, backend);
-        }
-
-        public void Dispose() {
-            _worker?.Dispose();
         }
     }
 }

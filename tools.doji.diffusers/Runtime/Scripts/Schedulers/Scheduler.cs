@@ -2,63 +2,18 @@ using static Doji.AI.ArrayUtils;
 using System;
 using Unity.InferenceEngine;
 using System.Linq;
-using System.Collections.Generic;
-using System.Collections;
 
 namespace Doji.AI.Diffusers {
 
-    /// <summary>
-    /// Base class for continuous scheduler implementations.
-    /// Timestep values are of type float.
-    /// </summary>
-    public abstract class SchedulerFloat : Scheduler {
-        public float[] Timesteps { get; protected set; }
-        public override int TimestepsLength { get { return Timesteps.Length; } }
-        protected SchedulerFloat(SchedulerConfig config, BackendType backend) : base(config, backend) { }
-        public override IEnumerator<float> GetEnumerator() {
-            foreach (float item in Timesteps) {
-                yield return item;
-            }
-        }
-        public override float[] GetTimestepsFromEnd(int n) {
-            return Timesteps.Skip(TimestepsLength - n).ToArray();
-        }
-        public override float[] GetTimesteps() {
-            return Timesteps;
-        }
-    }
-
-
-    /// <summary>
-    /// Base class for discrete scheduler implementations.
-    /// Timestep values are of type int.
-    /// </summary>
-    public abstract class SchedulerInt : Scheduler {
-        public int[] Timesteps { get; protected set; }
-        public override int TimestepsLength { get {  return Timesteps.Length; } }
-        protected SchedulerInt(SchedulerConfig config, BackendType backend) : base(config, backend) { }
-        public override IEnumerator<float> GetEnumerator() {
-            foreach (float item in Timesteps) {
-                yield return item;
-            }
-        }
-        public override float[] GetTimestepsFromEnd(int n) {
-            return Timesteps.Skip(TimestepsLength - n).Select(x => (float)x).ToArray();
-        }
-        public override float[] GetTimesteps() {
-            float[] result = new float[Timesteps.Length];
-            for (int i = 0; i < Timesteps.Length; i++) {
-                result[i] = Timesteps[i];
-            }
-            return result;
-        }
-    }
-
-    public abstract class Scheduler : IConfigurable<SchedulerConfig>, IDisposable, IEnumerable<float> {
+    public abstract class Scheduler : IConfigurable<SchedulerConfig>, IDisposable {
 
         public SchedulerConfig Config { get; protected set; }
 
-        public abstract int TimestepsLength { get; }
+        /// <summary>
+        /// The timesteps of the schedule that <see cref="SetTimesteps(int)"/> made, in the order the pipeline runs them.
+        /// </summary>
+        public float[] Timesteps { get; protected set; }
+
         protected Tensor<float> AlphasCumprod { get; set; }
         protected internal float[] AlphasCumprodF { get; set; }
 
@@ -211,10 +166,6 @@ namespace Doji.AI.Diffusers {
             return noisySamples;
         }
 
-        // TODO: just use '[^initTimestep..]' once all schedulers use float
-        public abstract float[] GetTimestepsFromEnd(int n);
-        public abstract float[] GetTimesteps();
-
         protected float[] GetBetas() {
             if (TrainedBetas != null) {
                 return TrainedBetas;
@@ -293,6 +244,10 @@ namespace Doji.AI.Diffusers {
             return ArrayUtils.Linspace(start, stop, num);
         }
 
+        protected static float[] ToFloat(int[] timesteps) {
+            return Array.ConvertAll(timesteps, t => (float)t);
+        }
+
         /// <summary>
         /// timesteps = np.arange(0, num_inference_steps) * step_ratio).round()
         /// timesteps += steps_offset
@@ -305,22 +260,6 @@ namespace Doji.AI.Diffusers {
 
             int length = ((stop - start - 1) / step) + 1;
             int[] result = new int[length];
-
-            for (int i = 0, value = start; i < length; i++, value += step) {
-                result[i] = (value * stepRatio) + StepsOffset;
-            }
-
-            return result;
-        }
-
-        protected float[] GetTimeStepsLeadingF() {
-            int stepRatio = NumTrainTimesteps / NumInferenceSteps;
-            int start = 0;
-            int stop = NumInferenceSteps;
-            int step = 1;
-
-            int length = ((stop - start - 1) / step) + 1;
-            float[] result = new float[length];
 
             for (int i = 0, value = start; i < length; i++, value += step) {
                 result[i] = (value * stepRatio) + StepsOffset;
@@ -350,23 +289,6 @@ namespace Doji.AI.Diffusers {
             return result;
         }
 
-        protected float[] GetTimeStepsTrailingF() {
-            int start = NumTrainTimesteps;
-            int stop = 0;
-            float step = -NumTrainTimesteps / (float)NumInferenceSteps;
-
-            int length = ((int)((stop - start - 1) / step)) + 1;
-            float[] result = new float[length];
-
-            float value = start;
-            for (int i = 0; i < length; i++) {
-                result[length - i - 1] = MathF.Round(value) - 1f;
-                value += step;
-            }
-
-            return result;
-        }
-
         /// <summary>
         /// Ensures interchangeability with schedulers that need to scale
         /// the denoising model input depending on the current timestep.
@@ -376,12 +298,6 @@ namespace Doji.AI.Diffusers {
         }
 
         public virtual void Dispose() { }
-
-        public abstract IEnumerator<float> GetEnumerator();
-
-        IEnumerator IEnumerable.GetEnumerator() {
-            return GetEnumerator();
-        }
 
 
         /// <summary>

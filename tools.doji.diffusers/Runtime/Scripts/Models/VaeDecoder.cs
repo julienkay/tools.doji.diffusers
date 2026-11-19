@@ -1,77 +1,25 @@
-using System;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
 namespace Doji.AI.Diffusers {
 
-    public class VaeDecoder : IModel<VaeConfig>, IDisposable {
+    public class VaeDecoder : ModelRunner, IModel<VaeConfig> {
 
         public VaeConfig Config { get; }
 
-        /// <summary>
-        /// Which <see cref="BackendType"/> to run the model with.
-        /// </summary>
-        private BackendType Backend { get; set; } = BackendType.GPUCompute;
-
-        /// <summary>
-        /// The runtime model.
-        /// </summary>
-        private Model _model;
-
-        private Worker _worker;
-
-        public VaeDecoder(Model model, VaeConfig config, BackendType backend = BackendType.GPUCompute) {
+        public VaeDecoder(Model model, VaeConfig config, BackendType backend = BackendType.GPUCompute)
+            : base(model, backend, layersPerFrame: 50) {
             Config = config ?? new VaeConfig();
-            Backend = backend;
-            InitializeNetwork(model);
-        }
-
-        private void InitializeNetwork(Model vaeDecoder) {
-            if (vaeDecoder == null) {
-                throw new ArgumentException("VaeDecoder Model was null", nameof(vaeDecoder));
-            }
-
-            _model = vaeDecoder;
-            _worker = new Worker(_model, Backend);
         }
 
         public Tensor<float> Execute(Tensor<float> latentSample) {
-            if (latentSample is null) {
-                throw new ArgumentNullException(nameof(latentSample));
-            }
-            if (_model == null) {
-                throw new NullReferenceException($"{nameof(_model)} was null");
-            }
-            if (_worker == null) {
-                throw new NullReferenceException($"{nameof(_worker)} was null");
-            }
-
-            Ops.ThrowIfDisposed(latentSample);
-            _worker.Schedule(latentSample);
-            return _worker.PeekOutput("sample") as Tensor<float>;
+            return Complete(ExecuteAsync(latentSample, sync: true));
         }
 
-        public async Task<Tensor<float>> ExecuteAsync(Tensor<float> latentSample) {
-            if (latentSample is null) {
-                throw new ArgumentNullException(nameof(latentSample));
-            }
-            if (_model == null) {
-                throw new NullReferenceException($"{nameof(_model)} was null");
-            }
-            if (_worker == null) {
-                throw new NullReferenceException($"{nameof(_worker)} was null");
-            }
-
-            Ops.ThrowIfDisposed(latentSample);
-            var schedule = _worker.ScheduleIterable(latentSample);
-            int i = 0;
-            while (schedule.MoveNext()) {
-                if (++i % 50 == 0) {
-                    await Task.Yield();
-                }
-            }
-
-            return _worker.PeekOutput("sample") as Tensor<float>;
+        public async Task<Tensor<float>> ExecuteAsync(Tensor<float> latentSample, bool sync = false) {
+            SetInput(0, latentSample);
+            await RunAsync(sync);
+            return Worker.PeekOutput("sample") as Tensor<float>;
         }
 
         /// <summary>
@@ -79,10 +27,6 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         internal static Task<VaeDecoder> FromPretrainedAsync(PretrainedFiles files, BackendType backend) {
             return IModel<VaeConfig>.FromPretrainedAsync<VaeDecoder>(files, DiffusionModel.VaeDecoder, DiffusionModel.VaeDecoderConfig, backend);
-        }
-
-        public void Dispose() {
-            _worker?.Dispose();
         }
     }
 }

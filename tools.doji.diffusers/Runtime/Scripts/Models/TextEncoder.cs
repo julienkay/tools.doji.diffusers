@@ -1,91 +1,42 @@
-using System;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
 namespace Doji.AI.Diffusers {
 
-    public class CLIPOutput : ModelOutput {
-
-    }
-    
-    public class TextEncoder : IModel<TextEncoderConfig>, IDisposable {
+    public class TextEncoder : ModelRunner, IModel<TextEncoderConfig> {
 
         public TextEncoderConfig Config { get; }
 
-        /// <summary>
-        /// Which <see cref="BackendType"/> to run the model with.
-        /// </summary>
-        private BackendType Backend { get; set; } = BackendType.GPUCompute;
+        private readonly ModelOutput _output = new ModelOutput();
 
-        /// <summary>
-        /// The runtime model.
-        /// </summary>
-        private Model _model;
-        private Worker _worker;
-        private ModelOutput _output;
-
-        public TextEncoder(Model model, TextEncoderConfig config, BackendType backend = BackendType.GPUCompute) {
+        public TextEncoder(Model model, TextEncoderConfig config, BackendType backend = BackendType.GPUCompute)
+            : base(model, backend, layersPerFrame: 100) {
             Config = config ?? new TextEncoderConfig();
-            Backend = backend;
-            InitializeNetwork(model);
-            _output = new ModelOutput();
         }
 
-        private void InitializeNetwork(Model textEncoder) {
-            if (textEncoder == null) {
-                throw new ArgumentException("TextEncoder Model was null", nameof(textEncoder));
-            }
-
-            _model = textEncoder;
-            _worker = new Worker(_model, Backend);
-        }
-
+        /// <summary>
+        /// Encodes the token ids. The outputs belong to the encoder: the next run overwrites them.
+        /// Use <see cref="CopyOutput(int)"/> to keep one.
+        /// </summary>
         public ModelOutput Execute(Tensor<int> inputIds) {
-            if (inputIds is null) {
-                throw new ArgumentNullException(nameof(inputIds));
-            }
-            if (_model == null) {
-                throw new NullReferenceException($"{nameof(_model)} was null");
-            }
-            if (_worker == null) {
-                throw new NullReferenceException($"{nameof(_worker)} was null");
-            }
+            return Complete(ExecuteAsync(inputIds, sync: true));
+        }
 
-            Ops.ThrowIfDisposed(inputIds);
-            _worker.Schedule(inputIds);
-            _output.GetOutputs(_model, _worker);
+        public async Task<ModelOutput> ExecuteAsync(Tensor<int> inputIds, bool sync = false) {
+            SetInput(0, inputIds);
+            await RunAsync(sync);
+            _output.GetOutputs(Model, Worker);
             return _output;
         }
 
-        public async Task<ModelOutput> ExecuteAsync(Tensor<int> inputIds) {
-            if (inputIds is null) {
-                throw new ArgumentNullException(nameof(inputIds));
-            }
-            if (_model == null) {
-                throw new NullReferenceException($"{nameof(_model)} was null");
-            }
-            if (_worker == null) {
-                throw new NullReferenceException($"{nameof(_worker)} was null");
-            }
-
-            Ops.ThrowIfDisposed(inputIds);
-            var schedule = _worker.ScheduleIterable(inputIds);
-            int i = 0;
-            while (schedule.MoveNext()) {
-                if (++i % 100 == 0) {
-                    await Task.Yield();
-                }
-            }
-
-            _output.GetOutputs(_model, _worker);
-            return _output;
-        }
-
+        /// <summary>
+        /// Copies an output of the last run. A negative index counts from the last output.
+        /// </summary>
         public Tensor CopyOutput(int index) {
             // wrap around to allow for negative indexing
             index = (_output.Count + (index % _output.Count)) % _output.Count;
             Tensor output = null;
-            _worker.CopyOutput(index, ref output);
+            Worker.CopyOutput(index, ref output);
             return output;
         }
 
@@ -94,10 +45,6 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         internal static Task<TextEncoder> FromPretrainedAsync(PretrainedFiles files, string modelPath, string configPath, BackendType backend) {
             return IModel<TextEncoderConfig>.FromPretrainedAsync<TextEncoder>(files, modelPath, configPath, backend);
-        }
-
-        public void Dispose() {
-            _worker?.Dispose();
         }
     }
 }

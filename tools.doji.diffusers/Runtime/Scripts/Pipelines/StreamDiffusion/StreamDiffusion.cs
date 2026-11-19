@@ -121,7 +121,7 @@ namespace Doji.AI.Diffusers {
             Scheduler = LCMScheduler.FromConfig(pipe.Scheduler.Config, backendType);
             TextEncoder = pipe.TextEncoder;
             Unet = pipe.Unet;
-            VaeEncoder = null; //TODO: either make pipe an Img2ImgPipeline, or think about making vae required in base class
+            VaeEncoder = pipe.VaeEncoder;
             VaeDecoder = pipe.VaeDecoder;
 
             InferenceTimeEma = 0;

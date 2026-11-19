@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [0.4.0] - Unreleased
 
+### Added
+
+- `GuidanceRescale` works in all pipelines (`rescale_noise_cfg` of diffusers). Before, the parameter had no effect.
+- `GenerateAsync` for all pipelines, including the SDXL img2img pipeline.
+
 ### Changed
 
 - Models are delivered by AI Model Hub (`tools.doji.model-hub`). The package manifest declares `julienkay/sd-turbo`; add other models to the project's AI Model Hub manifest.
@@ -14,9 +19,16 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `DiffusionModel` names a model and its repository paths; it no longer carries download URLs or Resources/StreamingAssets paths.
 - `StableDiffusion.Model` and `Backend` are read-only. Create a new instance to switch models.
 - Depends on `com.unity.ai.inference` 2.6.1 and Unity 6000.3.
+- Each pipeline implements its steps once. `Generate` runs them synchronously, `GenerateAsync` yields to the main thread while the models run.
+- `EncodePrompt` returns the positive and the negative embeddings separately, as diffusers' `encode_prompt` does. The denoising loop concatenates them.
+- `Scheduler.Timesteps` is a `float[]` for all schedulers.
+- The callback runs after every denoising step.
+- `VaeEncoder` is a property of `DiffusionPipeline`. `StreamDiffusion` uses the encoder of its pipeline.
+- The SDXL pipelines share the base class `StableDiffusionXLPipelineBase`. `StableDiffusionXLControlNetPipeline` throws a `NotImplementedException` from `Generate` until the ControlNet runs.
 
 ### Removed
 
+- The `*Async` partial classes of the pipelines, `SchedulerFloat`, `SchedulerInt`, `Scheduler.GetTimesteps` and the scheduler enumerator. Use `Scheduler.Timesteps`.
 - The `Project Settings > Diffusers > Model Hub` page, its downloader and the conversion window. Use `Window > AI Model Hub`.
 - Loading models from `Resources` and `StreamingAssets`.
 - Public `FromPretrained` methods of `Unet`, `TextEncoder`, `VaeEncoder`, `VaeDecoder` and `Scheduler`.
@@ -25,6 +37,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- `StableDiffusionXLImg2ImgPipeline` uses the negative aesthetic score for the negative added time ids. Before, it ignored the negative time ids.
 - `EncodePrompt` takes the batch size from its prompt, or from the given prompt embeddings, as diffusers' `encode_prompt` does. Before, it used the batch size of the last `Generate` call, so a call on its own (for example from `StreamDiffusion`) could use the wrong one.
 - The SDXL pipelines follow `encode_prompt` of diffusers 0.43. They no longer replace given pooled prompt embeddings, no longer fail without classifier-free guidance (`guidanceScale` of 1 or less), and keep a copy of the negative prompt embeddings. Before, the next flush freed the tensor that the text encoder still owned.
 - A batch of prompts counted as one prompt. `Generate` now rejects batches with more than one prompt, which the pipelines do not support yet.

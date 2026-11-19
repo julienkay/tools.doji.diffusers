@@ -1,37 +1,17 @@
 using Doji.AI.Transformers;
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Threading.Tasks;
 using Unity.InferenceEngine;
-using UnityEngine.Profiling;
 
 namespace Doji.AI.Diffusers {
 
     /// <summary>
-    /// Stable Diffusion XL Pipeline 
+    /// Stable Diffusion XL image-to-image pipeline.
     /// </summary>
     /// <remarks>
-    /// pipeline_stable_diffusion_xl.py from huggingface/optimum
+    /// StableDiffusionXLImg2ImgPipeline of diffusers (pipeline_stable_diffusion_xl_img2img.py).
     /// </remarks>
-    public partial class StableDiffusionXLImg2ImgPipeline : DiffusionPipeline, IImg2ImgPipeline, IDisposable {
+    public partial class StableDiffusionXLImg2ImgPipeline : StableDiffusionXLPipelineBase, IImg2ImgPipeline {
 
-        private StableDiffusionXLPipelineConfig _config;
-        public override PipelineConfig Config {
-            get { return _config; }
-            protected set { _config = value as StableDiffusionXLPipelineConfig; }
-        }
-
-        public VaeEncoder VaeEncoder { get; protected set; }
-
-        public ClipTokenizer Tokenizer2 { get; private set; }
-        public TextEncoder TextEncoder2 { get; private set; }
-
-        public List<(ClipTokenizer Tokenizer, TextEncoder TextEncoder)> Encoders { get; set; }
-
-
-        /// <summary>
-        /// Initializes a new Stable Diffusion XL pipeline.
-        /// </summary>
         public StableDiffusionXLImg2ImgPipeline(
             VaeEncoder vaeEncoder,
             VaeDecoder vaeDecoder,
@@ -41,358 +21,55 @@ namespace Doji.AI.Diffusers {
             Unet unet,
             TextEncoder textEncoder2,
             ClipTokenizer tokenizer2,
-            BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend)
-        {
-            VaeEncoder = vaeEncoder;
-            Tokenizer2 = tokenizer2;
-            TextEncoder2 = textEncoder2;
-            Encoders = Tokenizer != null && TextEncoder != null
-                ? new() { (Tokenizer, TextEncoder), (Tokenizer2, TextEncoder2) }
-                : new() { (Tokenizer2, TextEncoder2) };
-        }
+            BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, backend, vaeEncoder) { }
 
         public override Parameters GetDefaultParameters() {
             return new Parameters() {
                 Strength = 0.3f,
                 NumInferenceSteps = 50,
                 GuidanceScale = 5.0f,
-                NegativePrompt = null,
                 NumImagesPerPrompt = 1,
                 Eta = 0.0f,
-                Seed = null,
-                Callback = null,
                 GuidanceRescale = 0.0f,
-                OriginalSize = null,
                 CropsCoordsTopLeft = (0, 0),
-                TargetSize = null,
                 AestheticScore = 6.0f,
-                NegativeAestheticScore = 2.5f
+                NegativeAestheticScore = 2.5f,
             };
         }
 
-        public override Tensor<float> Generate(Parameters parameters) {
-            Profiler.BeginSample($"{GetType().Name}.Generate");
-
+        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
             InitGenerate(parameters);
 
-            // Define call parameters
-            batchSize = GetBatchSize(prompt);
+            var embeddings = await EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt, sync: sync);
 
-            bool doClassifierFreeGuidance = guidanceScale > 1.0f;
-
-            // Encode input prompt
-            Profiler.BeginSample("Encode Prompt(s)");
-            Embeddings promptEmbeds = EncodePrompt(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt);
-            Profiler.EndSample();
-
-            // Preprocess image
-            Profiler.BeginSample($"Preprocess image");
             image = ImageProcessor.PreProcess(image);
-            Profiler.EndSample();
 
-            // Prepare timesteps
-            Profiler.BeginSample($"{Scheduler.GetType().Name}.SetTimesteps");
             Scheduler.SetTimesteps(numInferenceSteps);
-            Profiler.EndSample();
+            (float[] timesteps, _) = GetImg2ImgTimesteps(numInferenceSteps, strength);
+            latents = await PrepareImg2ImgLatentsAsync(timesteps[0], sync);
 
-            (float[] timesteps, int numSteps) = GetImg2ImgTimesteps(numInferenceSteps, strength);
-            int numLatents = batchSize * numImagesPerPrompt;
-            using Tensor<float> latentTimestep = new Tensor<float>(new TensorShape(numLatents), ArrayUtils.Full(numLatents, timesteps[0]));
-
-            // Prepare latent variables
-            latents = PrepareLatents(latentTimestep);
-
-            height = latents.shape[latents.shape.rank - 2] * VaeScaleFactor;
-            width = latents.shape[latents.shape.rank - 1] * VaeScaleFactor;
+            height = latents.shape[2] * VaeScaleFactor;
+            width = latents.shape[3] * VaeScaleFactor;
             originalSize ??= (height, width);
             targetSize ??= (height, width);
 
-            // Prepare added time ids & embeddings
-            Tensor<float> addTextEmbeds = promptEmbeds.PooledPromptEmbeds;
-            (Tensor<float> initAddTimeIds, Tensor<float> initAddNegTimeIds) = GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, targetSize.Value);
-            Tensor<float> addTimeIds = initAddTimeIds;
-            Tensor<float> addNegTimeIds = initAddNegTimeIds;
+            (Tensor<float> addTimeIds, Tensor<float> addNegTimeIds) = GetImg2ImgAddTimeIds();
 
-            if (doClassifierFreeGuidance) {
-                promptEmbeds.PromptEmbeds = _ops.Concatenate(promptEmbeds.NegativePromptEmbeds, promptEmbeds.PromptEmbeds, axis: 0);
-                addTextEmbeds = _ops.Concatenate(promptEmbeds.NegativePooledPromptEmbeds, addTextEmbeds, axis: 0);
-                addTimeIds = _ops.Concatenate(addTimeIds, addTimeIds, axis: 0);
-            }
-            addTimeIds = _ops.Repeat(addTimeIds, batchSize * numImagesPerPrompt, axis: 0);
-            initAddTimeIds.Dispose();
-            initAddNegTimeIds.Dispose();
-
-            // Denoising loop
-            Profiler.BeginSample($"Denoising Loop");
-            int numWarmupSteps = Math.Max(timesteps.Length - numSteps * Scheduler.Order, 0);
-            int i = 0;
-            foreach (float t in timesteps) {
-                // expand the latents if doing classifier free guidance
-                Tensor<float> latentModelInput = doClassifierFreeGuidance ? _ops.Concatenate(latents, latents, 0) : latents;
-                latentModelInput = Scheduler.ScaleModelInput(latentModelInput, t);
-
-                // predict the noise residual
-                Profiler.BeginSample("Prepare Timestep Tensor");
-                using Tensor timestep = Unet.CreateTimestep(new TensorShape(batchSize), t);
-                Profiler.EndSample();
-
-                _ops.ExecuteCommandBufferAndClear();
-
-                Profiler.BeginSample("Execute Unet");
-                Tensor<float> noisePred = Unet.Execute(
-                    latentModelInput,
-                    timestep,
-                    promptEmbeds.PromptEmbeds,
-                    addTextEmbeds,
-                    addTimeIds
-                );
-                Profiler.EndSample();
-
-                // perform guidance
-                if (doClassifierFreeGuidance) {
-                    Profiler.BeginSample("Extend Predicted Noise For Classifier-Free Guidance");
-                    (var noisePredUncond, var noisePredText) = _ops.SplitHalf(noisePred, axis: 0);
-                    var tmp = _ops.Sub(noisePredText, noisePredUncond);
-                    var tmp2 = _ops.Mul(guidanceScale, tmp);
-                    noisePred = _ops.Add(noisePredUncond, tmp2);
-                    if (Math.Abs(guidanceRescale) > 0.0f) {
-                        // Based on 3.4. in https://arxiv.org/pdf/2305.08891.pdf
-                        noisePred = RescaleNoiseCfg(noisePred, noisePredText, guidanceRescale);
-                    }
-                    Profiler.EndSample();
-                }
-
-                // compute the previous noisy sample x_t -> x_t-1
-                Profiler.BeginSample($"{Scheduler.GetType().Name}.Step");
-                var stepArgs = new Scheduler.StepArgs(noisePred, t, latents, eta, generator: generator);
-                var schedulerOutput = Scheduler.Step(stepArgs);
-                latents = schedulerOutput.PrevSample;
-                Profiler.EndSample();
-
-                if (i == timesteps.Length - 1 || ((i + 1) > numWarmupSteps && (i + 1) % Scheduler.Order == 0)) {
-                    int stepIdx = i / Scheduler.Order;
-                    if (callback != null) {
-                        Profiler.BeginSample($"{GetType()} Callback");
-                        _ops.ExecuteCommandBufferAndClear();
-                        callback.Invoke(i / Scheduler.Order, t, latents);
-                        Profiler.EndSample();
-                    }
-                }
-
-                i++;
-            }
-            Profiler.EndSample();
-
-            Profiler.BeginSample($"Scale Latents");
-            Tensor<float> result = _ops.Div(latents, VaeDecoder.Config.ScalingFactor ?? 0.18215f);
-            Profiler.EndSample();
-
-            // batch decode
-            if (batchSize > 1) {
-                throw new NotImplementedException();
-            }
-
-            _ops.ExecuteCommandBufferAndClear();
-
-            Profiler.BeginSample($"VaeDecoder Decode Image");
-            Tensor<float> outputImage = VaeDecoder.Execute(result);
-            Profiler.EndSample();
-
-            Profiler.BeginSample($"PostProcess Image");
-            outputImage = ImageProcessor.PostProcess(outputImage);
-            Profiler.EndSample();
-
-            Profiler.EndSample();
-            return outputImage;
+            latents = await DenoiseAsync(timesteps, embeddings, sync, addTimeIds, addNegTimeIds);
+            return await DecodeAsync(latents, sync);
         }
 
         /// <summary>
-        /// Encodes the prompt into text encoder hidden states.
+        /// <c>StableDiffusionXLImg2ImgPipeline._get_add_time_ids</c> of diffusers: a refiner conditions on the aesthetic score.
         /// </summary>
-        /// <remarks>
-        /// StableDiffusionXLPipeline.encode_prompt of diffusers. StableDiffusionXLImg2ImgPipeline and
-        /// StableDiffusionXLControlNetPipeline have a copy of this method, as in diffusers; change all copies together.
-        /// </remarks>
-        internal override Embeddings EncodePrompt(
-            Input prompt,
-            int numImagesPerPrompt,
-            bool doClassifierFreeGuidance,
-            Input negativePrompt = null,
-            Tensor<float> promptEmbeds = null,
-            Tensor<float> negativePromptEmbeds = null,
-            Tensor<float> pooledPromptEmbeds = null,
-            Tensor<float> negativePooledPromptEmbeds = null)
-        {
-            int batchSize = GetBatchSize(prompt, promptEmbeds);
-
-            if (promptEmbeds == null) {
-                var promptEmbedsList = new List<Tensor<float>>();
-                foreach (var (tokenizer, textEncoder) in Encoders) {
-                    var textInputs = tokenizer.Encode(
-                        text: prompt,
-                        padding: Padding.MaxLength,
-                        maxLength: tokenizer.ModelMaxLength,
-                        truncation: Truncation.LongestFirst
-                    ) as InputEncoding;
-                    int[] textInputIds = textInputs.InputIds.ToArray();
-                    int[] untruncatedIds = (tokenizer.Encode(text: prompt, padding: Padding.Longest) as InputEncoding).InputIds.ToArray();
-
-                    if (untruncatedIds.Length >= textInputIds.Length && !textInputIds.ArrayEqual(untruncatedIds)) {
-                        UnityEngine.Debug.LogWarning("A part of your input was truncated because CLIP can only handle sequences up to " +
-                            $"{tokenizer.ModelMaxLength} tokens.");
-                    }
-
-                    using Tensor<int> textIdTensor = new Tensor<int>(new TensorShape(batchSize, textInputIds.Length), textInputIds);
-                    ModelOutput outputs = textEncoder.Execute(textIdTensor);
-
-                    // Only the text encoder with projection has a 2D first output: the pooled embeddings.
-                    if (pooledPromptEmbeds == null && outputs[0].shape.rank == 2) {
-                        pooledPromptEmbeds = CopyOwnedOutput(textEncoder, 0);
-                    }
-                    promptEmbedsList.Add(CopyOwnedOutput(textEncoder, -2));
-                }
-                promptEmbeds = _ops.Concatenate(promptEmbedsList, -1);
+        private (Tensor<float>, Tensor<float>) GetImg2ImgAddTimeIds() {
+            var config = (StableDiffusionXLPipelineConfig)Config;
+            if (config.RequiresAestheticsScore) {
+                return (GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, aestheticScore),
+                        GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, negativeAestheticScore));
             }
-
-            // get unconditional embeddings for classifier free guidance
-            bool zeroOutNegativePrompt = negativePrompt is null && _config.ForceZerosForEmptyPrompt;
-            if (doClassifierFreeGuidance && negativePromptEmbeds is null && zeroOutNegativePrompt) {
-                // Ops owns these and disposes them on the next flush; a `using` would free them before the denoising loop.
-                negativePromptEmbeds = _ops.Zeros<float>(promptEmbeds.shape);
-                negativePooledPromptEmbeds = _ops.Zeros<float>(pooledPromptEmbeds.shape);
-            } else if (doClassifierFreeGuidance && negativePromptEmbeds is null) {
-                negativePrompt ??= "";
-                List<string> uncondTokens;
-                if (prompt is not null && prompt.GetType() != negativePrompt.GetType()) {
-                    throw new ArgumentException($"`negativePrompt` should be the same type as `prompt`, but got {negativePrompt.GetType()} != {prompt.GetType()}.");
-                } else if (negativePrompt is SingleInput) {
-                    uncondTokens = Enumerable.Repeat((negativePrompt as SingleInput).Text, batchSize).ToList();
-                } else if (batchSize != (negativePrompt as BatchInput).Sequence.Count) {
-                    throw new ArgumentException($"`negativePrompt`: {negativePrompt} has batch size {(negativePrompt as BatchInput).Sequence.Count}, " +
-                        $"but `prompt`: {prompt} has batch size {batchSize}. Please make sure that passed `negativePrompt` matches " +
-                        $"the batch size of `prompt`.");
-                } else {
-                    uncondTokens = (negativePrompt as BatchInput).Sequence as List<string>;
-                }
-
-                var negativePromptEmbedsList = new List<Tensor<float>>();
-                foreach (var (tokenizer, textEncoder) in Encoders) {
-                    int maxLength = promptEmbeds.shape[1];
-                    var uncondInput = tokenizer.Encode<BatchInput>(
-                        text: uncondTokens,
-                        padding: Padding.MaxLength,
-                        maxLength: maxLength,
-                        truncation: Truncation.LongestFirst
-                    ) as BatchEncoding;
-                    int[] uncondInputIds = uncondInput.InputIds.ToArray();
-
-                    using Tensor<int> uncondIdTensor = new Tensor<int>(new TensorShape(batchSize, uncondInputIds.Length), uncondInputIds);
-                    ModelOutput outputs = textEncoder.Execute(uncondIdTensor);
-
-                    if (negativePooledPromptEmbeds == null && outputs[0].shape.rank == 2) {
-                        negativePooledPromptEmbeds = CopyOwnedOutput(textEncoder, 0);
-                    }
-                    negativePromptEmbedsList.Add(CopyOwnedOutput(textEncoder, -2));
-                }
-                negativePromptEmbeds = _ops.Concatenate(negativePromptEmbedsList, -1);
-            }
-
-            // duplicate text embeddings for each generation per prompt
-            promptEmbeds = _ops.Repeat(promptEmbeds, numImagesPerPrompt, axis: 0);
-            if (doClassifierFreeGuidance) {
-                negativePromptEmbeds = _ops.Repeat(negativePromptEmbeds, numImagesPerPrompt, axis: 0);
-            }
-            pooledPromptEmbeds = _ops.Repeat(pooledPromptEmbeds, numImagesPerPrompt, axis: 0);
-            if (doClassifierFreeGuidance) {
-                negativePooledPromptEmbeds = _ops.Repeat(negativePooledPromptEmbeds, numImagesPerPrompt, axis: 0);
-            }
-
-            _ops.ExecuteCommandBufferAndClear();
-            return new Embeddings() {
-                PromptEmbeds = promptEmbeds,
-                NegativePromptEmbeds = negativePromptEmbeds,
-                PooledPromptEmbeds = pooledPromptEmbeds,
-                NegativePooledPromptEmbeds = negativePooledPromptEmbeds
-            };
-        }
-
-        private Tensor<float> PrepareLatents(Tensor<float> timestep) {
-            int batch_size = batchSize * numImagesPerPrompt;
-
-            Tensor<float> initLatents = VaeEncoder.Execute(image);
-            initLatents = _ops.Mul(initLatents, VaeDecoder.Config.ScalingFactor ?? 0.18215f);
-
-            if (batch_size > initLatents.shape[0] && batch_size % initLatents.shape[0] == 0) {
-                throw new NotImplementedException("Batch generation not implemented yet.");
-            } else if (batch_size > initLatents.shape[0] && batch_size % initLatents.shape[0] != 0) {
-                throw new ArgumentException($"Cannot duplicate `image` of batch size {initLatents.shape[0]} to {batch_size} text prompts.");
-            }
-
-            // add noise to latents using the timesteps
-            Profiler.BeginSample("Generate Noise");
-            var noise = _ops.RandomNormal(initLatents.shape, 0, 1, seed.Value);
-            initLatents = Scheduler.AddNoise(initLatents, noise, timestep);
-            Profiler.EndSample();
-
-            return initLatents;
-        }
-
-        private (Tensor<float> a, Tensor<float> b) GetAddTimeIds((int, int) originalSize, (int, int) cropsCoordsTopLeft, (int, int) targetSize) {
-            float[] timeIds;
-            float[] negTimeIds;
-            if (_config.RequiresAestheticsScore) {
-                timeIds = GetTimeIds(originalSize, cropsCoordsTopLeft, aestheticScore);
-                negTimeIds = GetTimeIds(originalSize, cropsCoordsTopLeft, negativeAestheticScore);
-
-            } else {
-                timeIds = GetTimeIds(originalSize, cropsCoordsTopLeft, targetSize);
-                negTimeIds = GetTimeIds(originalSize, cropsCoordsTopLeft, targetSize);
-            }
-            Tensor<float> addTimeIds = new Tensor<float>(new TensorShape(1, timeIds.Length), timeIds);
-            Tensor<float> addNegTimeIds = new Tensor<float>(new TensorShape(1, negTimeIds.Length), negTimeIds);
-            return (addTimeIds, addNegTimeIds);
-        }
-
-        private float[] GetTimeIds((int, int) a, (int, int) b, (int, int) c) {
-            return new float[] {
-                a.Item1,
-                a.Item2,
-                b.Item1,
-                b.Item2,
-                c.Item1,
-                c.Item2
-            };
-        }
-
-        private float[] GetTimeIds((int, int) a, (int, int) b, float c) {
-            return new float[] {
-                a.Item1,
-                a.Item2,
-                b.Item1,
-                b.Item2,
-                c
-            };
-        }
-
-        /// <summary>
-        /// Rescale `noise_cfg` according to `guidance_rescale`. Based on findings of <see href="https://arxiv.org/pdf/2305.08891.pdf">
-        /// Common Diffusion Noise Schedules and Sample Steps are Flawed</see>. See Section 3.4
-        /// </summary>
-        private Tensor<float> RescaleNoiseCfg(Tensor<float> noiseCfg, Tensor<float> noise_pred_text, float guidanceRescale = 0.0f) {
-            throw new NotImplementedException("guidanceRescale > 0.0f not supported yet.");
-            /*Tensor<float> std_text = np.std(noise_pred_text, axis = tuple(range(1, noise_pred_text.ndim)), keepdims = True);
-            Tensor<float> std_cfg = np.std(noiseCfg, axis = tuple(range(1, noiseCfg.ndim)), keepdims = True);
-            // rescale the results from guidance (fixes overexposure)
-            Tensor<float> noisePredRescaled = noiseCfg * (std_text / std_cfg);
-            // mix with the original results from guidance by factor guidance_rescale to avoid "plain looking" images
-            noiseCfg = guidanceRescale * noisePredRescaled + (1f - guidanceRescale) * noiseCfg;
-            return noiseCfg;*/
-        }
-
-        public override void Dispose() {
-            base.Dispose();
-            VaeEncoder?.Dispose();
-            TextEncoder2?.Dispose();
+            Tensor<float> addTimeIds = GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, targetSize.Value.width, targetSize.Value.height);
+            return (addTimeIds, addTimeIds);
         }
     }
 }

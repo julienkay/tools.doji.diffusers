@@ -1,5 +1,6 @@
 using Doji.AI.Transformers;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
@@ -7,11 +8,17 @@ namespace Doji.AI.Diffusers {
 
     public delegate void PipelineCallback(int step, float timestep, Tensor<float> latents);
 
+    /// <summary>
+    /// Base class of the pipelines. Each pipeline implements <see cref="GenerateAsync(Parameters, bool)"/> once:
+    /// <see cref="Generate(Parameters)"/> runs it synchronously and <see cref="GenerateAsync(Parameters)"/>
+    /// runs it over several frames.
+    /// </summary>
     public abstract partial class DiffusionPipeline : IDiffusionPipeline, IDisposable {
 
         public DiffusionModel ModelInfo { get; protected set; }
         public virtual PipelineConfig Config { get; protected set; }
 
+        public VaeEncoder VaeEncoder { get; protected set; }
         public VaeDecoder VaeDecoder { get; protected set; }
         public ClipTokenizer Tokenizer { get; protected set; }
         public TextEncoder TextEncoder { get; protected set; }
@@ -21,6 +28,11 @@ namespace Doji.AI.Diffusers {
         public VaeImageProcessor ImageProcessor { get; protected set; }
 
         public int VaeScaleFactor { get; set; }
+
+        /// <summary>
+        /// The factor that scales the latents of the VAE to unit variance.
+        /// </summary>
+        protected float VaeScalingFactor => VaeDecoder.Config.ScalingFactor ?? 0.18215f;
 
         internal Ops _ops;
 
@@ -57,6 +69,11 @@ namespace Doji.AI.Diffusers {
         protected float negativeAestheticScore { get => _parameters.NegativeAestheticScore.Value; set => _parameters.NegativeAestheticScore = value; }
         protected int batchSize { get; set; } = 1;
 
+        /// <summary>
+        /// Classifier-free guidance runs when the guidance scale is greater than 1.
+        /// </summary>
+        protected bool doClassifierFreeGuidance => guidanceScale > 1.0f;
+
 #pragma warning restore IDE1006
 
         /// <summary>
@@ -69,8 +86,10 @@ namespace Doji.AI.Diffusers {
             ClipTokenizer tokenizer,
             Scheduler scheduler,
             Unet unet,
-            BackendType backend)
+            BackendType backend,
+            VaeEncoder vaeEncoder = null)
         {
+            VaeEncoder = vaeEncoder;
             VaeDecoder = vaeDecoder;
             TextEncoder = textEncoder;
             Tokenizer = tokenizer;
@@ -159,6 +178,9 @@ namespace Doji.AI.Diffusers {
             if ((this is IImg2ImgPipeline || this is IControlnetPipeline) && image == null) {
                 throw new ArgumentException($"Please provide an 'image' parameter to generate images using a {GetType()}.");
             }
+            if (this is IImg2ImgPipeline && (strength < 0.0f || strength > 1.0f)) {
+                throw new ArgumentException($"The value of strength should be in [0.0, 1.0] but is {strength}");
+            }
         }
 
         public Metadata GetMetadata() {
@@ -177,10 +199,10 @@ namespace Doji.AI.Diffusers {
         protected void InitGenerate(Parameters parameters) {
             _ops.FlushTensors();
             ImageProcessor._ops.FlushTensors();
-            Scheduler.Ops.FlushTensors();
             SetParameterDefaults(parameters);
             CheckInputs();
             InitSeed();
+            batchSize = GetBatchSize(prompt);
         }
 
         /// <summary>
@@ -197,7 +219,31 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         /// <param name="parameters">the parameters used to generate the image</param>
         /// <returns>the resulting image tensor</returns>
-        public abstract Tensor<float> Generate(Parameters parameters);
+        public Tensor<float> Generate(Parameters parameters) {
+            return RunSync(GenerateAsync(parameters, sync: true));
+        }
+
+        /// <summary>
+        /// Execute the pipeline asynchronously, over several frames.
+        /// </summary>
+        public Task<Tensor<float>> GenerateAsync(Parameters parameters) {
+            return GenerateAsync(parameters, sync: false);
+        }
+
+        /// <summary>
+        /// Runs the pipeline. With <paramref name="sync"/>, the returned task is complete when this method returns.
+        /// </summary>
+        protected abstract Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync);
+
+        /// <summary>
+        /// Gets the result of a task that ran synchronously.
+        /// </summary>
+        protected static T RunSync<T>(Task<T> task) {
+            if (!task.IsCompleted) {
+                throw new InvalidOperationException("A synchronous run had to wait.");
+            }
+            return task.GetAwaiter().GetResult();
+        }
 
         // TODO: this should be moved to ITxt2Img pipeline, because these defaults only
         // make sense for that (e.g. no image parameters). Maybe 'FromPretrained' should
@@ -219,16 +265,7 @@ namespace Doji.AI.Diffusers {
             string negativePrompt = null,
             int? seed = null)
         {
-            Parameters parameters = new Parameters() {
-                Prompt = prompt,
-                Width = width,
-                Height = height,
-                NumInferenceSteps = numInferenceSteps,
-                GuidanceScale = guidanceScale,
-                NegativePrompt = negativePrompt,
-                Seed = seed,
-            };
-            return Generate(parameters);
+            return Generate(TextParameters(prompt, width, height, numInferenceSteps, guidanceScale, negativePrompt, seed));
         }
 
         /// <summary>
@@ -248,7 +285,11 @@ namespace Doji.AI.Diffusers {
             string negativePrompt = null,
             int? seed = null)
         {
-            Parameters parameters = new Parameters() {
+            return GenerateAsync(TextParameters(prompt, width, height, numInferenceSteps, guidanceScale, negativePrompt, seed));
+        }
+
+        private static Parameters TextParameters(string prompt, int? width, int? height, int? numInferenceSteps, float? guidanceScale, string negativePrompt, int? seed) {
+            return new Parameters() {
                 Prompt = prompt,
                 Width = width,
                 Height = height,
@@ -257,14 +298,25 @@ namespace Doji.AI.Diffusers {
                 NegativePrompt = negativePrompt,
                 Seed = seed,
             };
-            return GenerateAsync(parameters);
         }
 
         /// <summary>
-        /// Execute the pipeline asynchronously.
+        /// The initial latents of a text-to-image pipeline, as diffusers' <c>prepare_latents</c> makes them:
+        /// the given latents or random noise, scaled by the standard deviation the scheduler needs.
         /// </summary>
-        public virtual Task<Tensor<float>> GenerateAsync(Parameters parameters) {
-            throw new NotImplementedException($"{nameof(GenerateAsync)} not implemented for {GetType().Name}.");
+        protected void PrepareLatents() {
+            var shape = new TensorShape(
+                batchSize * numImagesPerPrompt,
+                Unet.Config.InChannels ?? 4,
+                height / VaeScaleFactor,
+                width / VaeScaleFactor
+            );
+            if (latents == null) {
+                latents = _ops.RandomNormal(shape, 0, 1, seed.Value);
+            } else if (latents.shape != shape) {
+                throw new ArgumentException($"Unexpected latents shape, got {latents.shape}, expected {shape}");
+            }
+            latents = _ops.Mul(Scheduler.InitNoiseSigma, latents);
         }
 
         /// <summary>
@@ -277,9 +329,120 @@ namespace Doji.AI.Diffusers {
             // get the original timestep using init_timestep
             int initTimestep = Math.Min((int)(numInferenceSteps * strength), numInferenceSteps);
             int tStart = Math.Max(numInferenceSteps - initTimestep, 0);
-            float[] timesteps = Scheduler.GetTimesteps()[(tStart * Scheduler.Order)..];
+            float[] timesteps = Scheduler.Timesteps[(tStart * Scheduler.Order)..];
             Scheduler.SetBeginIndex(tStart * Scheduler.Order);
             return (timesteps, numInferenceSteps - tStart);
+        }
+
+        /// <summary>
+        /// The initial latents of an image-to-image pipeline, as diffusers' <c>prepare_latents</c> makes them:
+        /// the encoded, preprocessed <see cref="image"/> with noise for <paramref name="timestep"/>.
+        /// </summary>
+        protected async Task<Tensor<float>> PrepareImg2ImgLatentsAsync(float timestep, bool sync) {
+            Tensor<float> initLatents = await VaeEncoder.ExecuteAsync(image, sync);
+            initLatents = _ops.Mul(initLatents, VaeScalingFactor);
+
+            int numLatents = batchSize * numImagesPerPrompt;
+            if (numLatents % initLatents.shape[0] != 0) {
+                throw new ArgumentException($"Cannot duplicate `image` of batch size {initLatents.shape[0]} to {numLatents} text prompts.");
+            }
+            initLatents = _ops.Repeat(initLatents, numLatents / initLatents.shape[0], axis: 0);
+
+            Tensor<float> noise = _ops.RandomNormal(initLatents.shape, 0, 1, seed.Value);
+            Tensor<float> timesteps = _ops.NewTensor(new TensorShape(numLatents), ArrayUtils.Full(numLatents, timestep));
+            return Scheduler.AddNoise(initLatents, noise, timesteps);
+        }
+
+        /// <summary>
+        /// The denoising loop of diffusers' Stable Diffusion pipelines. Starts from <see cref="latents"/>
+        /// and returns the denoised latents. <paramref name="addTimeIds"/> and the pooled embeddings
+        /// are the added conditions of SDXL; leave them null for other models.
+        /// </summary>
+        private protected async Task<Tensor<float>> DenoiseAsync(
+            float[] timesteps,
+            Embeddings embeddings,
+            bool sync,
+            Tensor<float> addTimeIds = null,
+            Tensor<float> negativeAddTimeIds = null)
+        {
+            Tensor<float> promptEmbeds = embeddings.PromptEmbeds;
+            Tensor<float> addTextEmbeds = embeddings.PooledPromptEmbeds;
+            if (doClassifierFreeGuidance) {
+                promptEmbeds = _ops.Concatenate(embeddings.NegativePromptEmbeds, promptEmbeds, axis: 0);
+                if (addTextEmbeds != null) {
+                    addTextEmbeds = _ops.Concatenate(embeddings.NegativePooledPromptEmbeds, addTextEmbeds, axis: 0);
+                }
+                if (addTimeIds != null) {
+                    addTimeIds = _ops.Concatenate(negativeAddTimeIds, addTimeIds, axis: 0);
+                }
+            }
+            if (addTimeIds != null) {
+                addTimeIds = _ops.Repeat(addTimeIds, batchSize * numImagesPerPrompt, axis: 0);
+            }
+
+            for (int i = 0; i < timesteps.Length; i++) {
+                float t = timesteps[i];
+
+                // expand the latents if we are doing classifier free guidance
+                Tensor<float> latentModelInput = doClassifierFreeGuidance ? _ops.Concatenate(latents, latents, axis: 0) : latents;
+                latentModelInput = Scheduler.ScaleModelInput(latentModelInput, t);
+
+                // predict the noise residual
+                using Tensor timestep = Unet.CreateTimestep(new TensorShape(batchSize), t);
+                _ops.ExecuteCommandBufferAndClear();
+                Tensor<float> noisePred = await Unet.ExecuteAsync(latentModelInput, timestep, promptEmbeds, addTextEmbeds, addTimeIds, sync);
+
+                // perform guidance
+                if (doClassifierFreeGuidance) {
+                    var (noisePredUncond, noisePredText) = _ops.SplitHalf(noisePred, axis: 0);
+                    noisePred = _ops.Add(noisePredUncond, _ops.Mul(guidanceScale, _ops.Sub(noisePredText, noisePredUncond)));
+                    if (guidanceRescale > 0.0f) {
+                        // Based on 3.4. in https://arxiv.org/pdf/2305.08891.pdf
+                        noisePred = RescaleNoiseCfg(noisePred, noisePredText, guidanceRescale);
+                    }
+                }
+
+                // compute the previous noisy sample x_t -> x_t-1
+                latents = Scheduler.Step(new Scheduler.StepArgs(noisePred, t, latents, eta, generator: generator)).PrevSample;
+
+                if (callback != null) {
+                    _ops.ExecuteCommandBufferAndClear();
+                    callback.Invoke(i, t, latents);
+                }
+            }
+            return latents;
+        }
+
+        /// <summary>
+        /// Rescales <paramref name="noiseCfg"/> according to <paramref name="guidanceRescale"/>, as diffusers'
+        /// <c>rescale_noise_cfg</c> does. Based on Section 3.4 of <see href="https://arxiv.org/pdf/2305.08891.pdf">
+        /// Common Diffusion Noise Schedules and Sample Steps are Flawed</see>.
+        /// </summary>
+        protected Tensor<float> RescaleNoiseCfg(Tensor<float> noiseCfg, Tensor<float> noisePredText, float guidanceRescale) {
+            // rescale the results from guidance (fixes overexposure)
+            Tensor<float> noisePredRescaled = _ops.Mul(noiseCfg, _ops.Div(Std(noisePredText), Std(noiseCfg)));
+            // mix with the original results from guidance by factor guidance_rescale to avoid "plain looking" images
+            return _ops.Add(_ops.Mul(guidanceRescale, noisePredRescaled), _ops.Mul(1.0f - guidanceRescale, noiseCfg));
+        }
+
+        /// <summary>
+        /// The standard deviation over all axes but the batch axis. torch's std is the unbiased estimate;
+        /// <see cref="RescaleNoiseCfg"/> only uses the ratio of two of them, so the correction cancels.
+        /// </summary>
+        private Tensor<float> Std(Tensor<float> x) {
+            int[] axes = Enumerable.Range(1, x.shape.rank - 1).ToArray();
+            Tensor<float> centered = _ops.Sub(x, _ops.ReduceMean(x, axes));
+            return _ops.Sqrt(_ops.ReduceMean(_ops.Mul(centered, centered), axes));
+        }
+
+        /// <summary>
+        /// Decodes the latents into an image in [0, 1].
+        /// </summary>
+        protected async Task<Tensor<float>> DecodeAsync(Tensor<float> latents, bool sync) {
+            latents = _ops.Div(latents, VaeScalingFactor);
+            _ops.ExecuteCommandBufferAndClear();
+            Tensor<float> image = await VaeDecoder.ExecuteAsync(latents, sync);
+            return ImageProcessor.PostProcess(image);
         }
 
         /// <summary>
@@ -306,7 +469,10 @@ namespace Doji.AI.Diffusers {
             return output;
         }
 
-        internal abstract Embeddings EncodePrompt(
+        /// <summary>
+        /// Encodes the prompt into text encoder hidden states, as diffusers' <c>encode_prompt</c> does.
+        /// </summary>
+        internal Embeddings EncodePrompt(
             Input prompt,
             int numImagesPerPrompt,
             bool doClassifierFreeGuidance,
@@ -314,10 +480,99 @@ namespace Doji.AI.Diffusers {
             Tensor<float> promptEmbeds = null,
             Tensor<float> negativePromptEmbeds = null,
             Tensor<float> pooledPromptEmbeds = null,
-            Tensor<float> negativePooledPromptEmbeds = null
-        );
+            Tensor<float> negativePooledPromptEmbeds = null)
+        {
+            return RunSync(EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt,
+                promptEmbeds, negativePromptEmbeds, pooledPromptEmbeds, negativePooledPromptEmbeds, sync: true));
+        }
+
+        /// <summary>
+        /// <c>StableDiffusionPipeline.encode_prompt</c> of diffusers: one CLIP text encoder, no pooled embeddings.
+        /// </summary>
+        internal virtual async Task<Embeddings> EncodePromptAsync(
+            Input prompt,
+            int numImagesPerPrompt,
+            bool doClassifierFreeGuidance,
+            Input negativePrompt = null,
+            Tensor<float> promptEmbeds = null,
+            Tensor<float> negativePromptEmbeds = null,
+            Tensor<float> pooledPromptEmbeds = null,
+            Tensor<float> negativePooledPromptEmbeds = null,
+            bool sync = false)
+        {
+            int batchSize = GetBatchSize(prompt, promptEmbeds);
+
+            if (promptEmbeds == null) {
+                Tensor<int> textInputIds = TokenizePrompt(Tokenizer, prompt);
+                await TextEncoder.ExecuteAsync(textInputIds, sync);
+                promptEmbeds = CopyOwnedOutput(TextEncoder, 0);
+            }
+
+            // get unconditional embeddings for classifier free guidance
+            if (doClassifierFreeGuidance && negativePromptEmbeds == null) {
+                BatchInput uncondTokens = GetUncondTokens(prompt, negativePrompt, batchSize);
+                Tensor<int> uncondInputIds = Tokenize(Tokenizer, uncondTokens, promptEmbeds.shape[1]);
+                await TextEncoder.ExecuteAsync(uncondInputIds, sync);
+                negativePromptEmbeds = CopyOwnedOutput(TextEncoder, 0);
+            }
+
+            // duplicate text embeddings for each generation per prompt
+            promptEmbeds = _ops.Repeat(promptEmbeds, numImagesPerPrompt, axis: 0);
+            if (doClassifierFreeGuidance) {
+                negativePromptEmbeds = _ops.Repeat(negativePromptEmbeds, numImagesPerPrompt, axis: 0);
+            }
+
+            _ops.ExecuteCommandBufferAndClear();
+            return new Embeddings() {
+                PromptEmbeds = promptEmbeds,
+                NegativePromptEmbeds = negativePromptEmbeds,
+            };
+        }
+
+        /// <summary>
+        /// Tokenizes a prompt to the maximum length of the tokenizer, and warns if that truncates it.
+        /// </summary>
+        private protected Tensor<int> TokenizePrompt(ClipTokenizer tokenizer, Input prompt) {
+            Tensor<int> ids = Tokenize(tokenizer, prompt, tokenizer.ModelMaxLength);
+            int untruncatedLength = tokenizer.Encode(text: prompt, padding: Padding.Longest).InputIds.Count();
+            if (untruncatedLength > ids.shape.length) {
+                UnityEngine.Debug.LogWarning("A part of your input was truncated because CLIP can only handle sequences up to " +
+                    $"{tokenizer.ModelMaxLength} tokens.");
+            }
+            return ids;
+        }
+
+        /// <summary>
+        /// Tokenizes text into token ids of shape (batch, <paramref name="maxLength"/>), padded and truncated to that length.
+        /// </summary>
+        private protected Tensor<int> Tokenize(ClipTokenizer tokenizer, Input text, int maxLength) {
+            int[] ids = tokenizer.Encode(text, padding: Padding.MaxLength, maxLength: maxLength, truncation: Truncation.LongestFirst)
+                .InputIds.ToArray();
+            return _ops.NewTensor(new TensorShape(ids.Length / maxLength, maxLength), ids);
+        }
+
+        /// <summary>
+        /// The negative prompts of a batch, as diffusers' <c>encode_prompt</c> builds <c>uncond_tokens</c>.
+        /// </summary>
+        private protected static BatchInput GetUncondTokens(Input prompt, Input negativePrompt, int batchSize) {
+            switch (negativePrompt) {
+                case null:
+                    return new BatchInput(Enumerable.Repeat("", batchSize).ToList());
+                case SingleInput single:
+                    return new BatchInput(Enumerable.Repeat(single.Text, batchSize).ToList());
+                case BatchInput batch when batch.Sequence.Count != batchSize:
+                    throw new ArgumentException($"`negativePrompt`: {negativePrompt} has batch size {batch.Sequence.Count}, " +
+                        $"but `prompt`: {prompt} has batch size {batchSize}. Please make sure that passed `negativePrompt` matches " +
+                        $"the batch size of `prompt`.");
+                case BatchInput batch:
+                    return batch;
+                default:
+                    throw new ArgumentException($"Invalid negative prompt argument {negativePrompt.GetType()}", nameof(negativePrompt));
+            }
+        }
 
         public virtual void Dispose() {
+            VaeEncoder?.Dispose();
             VaeDecoder?.Dispose();
             TextEncoder?.Dispose();
             Scheduler?.Dispose();

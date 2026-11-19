@@ -27,7 +27,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public void Scheduler_MatchesDiffusers() {
             var scheduler = (EulerScheduler)_pipeline.Scheduler;
             scheduler.SetTimesteps(2);
-            TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_sdxl_timesteps"), scheduler.GetTimesteps(), 1e-5f, "timesteps");
+            TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_sdxl_timesteps"), scheduler.Timesteps, 1e-5f, "timesteps");
             TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_sdxl_sigmas"), scheduler.Sigmas, 1e-5f, "sigmas");
             TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_sdxl_init_noise_sigma"), new[] { scheduler.InitNoiseSigma }, 1e-5f, "init noise sigma");
         }

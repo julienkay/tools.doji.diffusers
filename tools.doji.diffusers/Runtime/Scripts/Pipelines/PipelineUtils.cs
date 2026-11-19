@@ -161,6 +161,13 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// Loads the VAE encoder of the model of <paramref name="pipe"/> without waiting.
+        /// </summary>
+        private protected static VaeEncoder LoadVaeEncoder(DiffusionPipeline pipe) {
+            return PretrainedFiles.Complete(VaeEncoder.FromPretrainedAsync(PretrainedFiles.Open(pipe.ModelInfo), pipe._ops.BackendType));
+        }
+
+        /// <summary>
         /// Disposes the components that were loaded when a later load fails.
         /// </summary>
         internal static async Task<T> DisposeOnFailure<T>(Func<Action<IDisposable>, Task<T>> load) {
@@ -240,11 +247,10 @@ namespace Doji.AI.Diffusers {
         /// Loads the VAE encoder without waiting.
         /// </summary>
         public StableDiffusionImg2ImgPipeline(DiffusionPipeline pipe) : base(pipe) {
-            if (pipe is StableDiffusionPipeline) {
-                VaeEncoder = PretrainedFiles.Complete(VaeEncoder.FromPretrainedAsync(PretrainedFiles.Open(pipe.ModelInfo), pipe._ops.BackendType));
-            } else {
+            if (pipe is not StableDiffusionPipeline) {
                 throw new InvalidOperationException($"Cannot create StableDiffusionImg2ImgPipeline from a {pipe.GetType().Name}.");
             }
+            VaeEncoder = LoadVaeEncoder(pipe);
         }
     }
 
@@ -277,15 +283,8 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Create an SDXL txt2img pipeline reusing the components of the given pipeline.
         /// </summary>
-        public StableDiffusionXLPipeline(DiffusionPipeline pipe) : base(pipe) {
-            if (pipe is StableDiffusionXLImg2ImgPipeline xl) {
-                Tokenizer2 = xl.Tokenizer2;
-                TextEncoder2 = xl.TextEncoder2;
-                Encoders = xl.Encoders;
-            } else {
-                throw new InvalidOperationException($"Cannot create StableDiffusionXLPipeline from a {pipe.GetType().Name}.");
-            }
-        }
+        public StableDiffusionXLPipeline(DiffusionPipeline pipe) : base(pipe as StableDiffusionXLImg2ImgPipeline
+            ?? throw new InvalidOperationException($"Cannot create StableDiffusionXLPipeline from a {pipe.GetType().Name}.")) { }
     }
 
     public partial class StableDiffusionXLImg2ImgPipeline {
@@ -319,18 +318,9 @@ namespace Doji.AI.Diffusers {
         /// Create an SDXL img2img pipeline reusing the components of the given pipeline.
         /// Loads the VAE encoder without waiting.
         /// </summary>
-        public StableDiffusionXLImg2ImgPipeline(DiffusionPipeline pipe) : base(pipe) {
-            ModelInfo = pipe.ModelInfo;
-            Config = pipe.Config;
-
-            if (pipe is StableDiffusionXLPipeline xl) {
-                VaeEncoder = PretrainedFiles.Complete(VaeEncoder.FromPretrainedAsync(PretrainedFiles.Open(pipe.ModelInfo), pipe._ops.BackendType));
-                Tokenizer2 = xl.Tokenizer2;
-                TextEncoder2 = xl.TextEncoder2;
-                Encoders = xl.Encoders;
-            } else {
-                throw new InvalidOperationException($"Cannot create StableDiffusionXLImg2ImgPipeline from a {pipe.GetType().Name}.");
-            }
+        public StableDiffusionXLImg2ImgPipeline(DiffusionPipeline pipe) : base(pipe as StableDiffusionXLPipeline
+            ?? throw new InvalidOperationException($"Cannot create StableDiffusionXLImg2ImgPipeline from a {pipe.GetType().Name}.")) {
+            VaeEncoder = LoadVaeEncoder(pipe);
         }
     }
 
