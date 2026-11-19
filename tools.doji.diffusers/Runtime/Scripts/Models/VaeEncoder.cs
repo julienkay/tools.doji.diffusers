@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
 namespace Doji.AI.Diffusers {
@@ -30,7 +31,7 @@ namespace Doji.AI.Diffusers {
                 throw new ArgumentException("VaeEncoder Model was null", nameof(vaeEncoder));
             }
 
-            _model = vaeEncoder;
+            _model = UseLatentMean(vaeEncoder);
             _worker = new Worker(_model, Backend);
         }
 
@@ -49,14 +50,36 @@ namespace Doji.AI.Diffusers {
             }
 
             _worker.Schedule(sample);
-            return _worker.PeekOutput("latent_sample") as Tensor<float>;
+            return _worker.PeekOutput(0) as Tensor<float>;
         }
 
         /// <summary>
-        /// Instantiate a VaeEncoder from a JSON configuration file.
+        /// Returns a model whose only output is the latent.
+        /// Older exports output a sampled latent (latent_sample). Optimum exports output the
+        /// moments of the latent distribution (latent_parameters: mean and log variance, concatenated
+        /// along the channels). For those, the latent is the mean, like diffusers'
+        /// retrieve_latents with sample_mode "argmax".
         /// </summary>
-        public static VaeEncoder FromPretrained(DiffusionModel model, BackendType backend) {
-            return IModel<VaeConfig>.FromPretrained<VaeEncoder>(model.VaeEncoder, model.VaeEncoderConfig, backend);
+        private Model UseLatentMean(Model model) {
+            bool hasParameters = model.outputs.Exists(o => o.name == "latent_parameters");
+            bool hasSample = model.outputs.Exists(o => o.name == "latent_sample");
+            if (!hasParameters || hasSample) {
+                return model;
+            }
+            int index = model.outputs.FindIndex(o => o.name == "latent_parameters");
+            var graph = new FunctionalGraph();
+            FunctionalTensor[] inputs = graph.AddInputs(model);
+            FunctionalTensor parameters = Functional.Forward(model, inputs)[index];
+            int latentChannels = Config.LatentChannels > 0 ? Config.LatentChannels : 4;
+            FunctionalTensor mean = parameters.Narrow(1, 0, latentChannels);
+            return graph.Compile(mean);
+        }
+
+        /// <summary>
+        /// Loads the VAE encoder of a diffusion model through AI Model Hub.
+        /// </summary>
+        internal static Task<VaeEncoder> FromPretrainedAsync(PretrainedFiles files, BackendType backend) {
+            return IModel<VaeConfig>.FromPretrainedAsync<VaeEncoder>(files, DiffusionModel.VaeEncoder, DiffusionModel.VaeEncoderConfig, backend);
         }
 
         public void Dispose() {

@@ -16,7 +16,7 @@ namespace Doji.AI.Diffusers {
         [JsonProperty("addition_time_embed_dim")]
         public int? AdditionTimeEmbedDim { get; set; }
 
-        [JsonProperty("attention_head_dim")]
+        [JsonProperty("attention_head_dim"), JsonConverter(typeof(SingleOrArrayConverter<int?>))]
         public int?[] AttentionHeadDim { get; set; }
 
         [JsonProperty("block_out_channels")]
@@ -127,7 +127,7 @@ namespace Doji.AI.Diffusers {
         [JsonProperty("timestep_post_act")]
         public object TimestepPostAct { get; set; }
 
-        [JsonProperty("transformer_layers_per_block")]
+        [JsonProperty("transformer_layers_per_block"), JsonConverter(typeof(SingleOrArrayConverter<int?>))]
         public int?[] TransformerLayersPerBlock { get; set; }
 
         [JsonProperty("up_block_types")]

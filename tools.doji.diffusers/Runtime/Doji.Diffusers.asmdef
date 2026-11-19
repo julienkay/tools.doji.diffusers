@@ -4,7 +4,9 @@
     "references": [
         "GUID:63a57c8b658089e49a173b0f0c4870a7",
         "GUID:792a551df4a0292469be78bbb192f6d6",
-        "GUID:f2c4776f21005d24ab696f594915f7d9"
+        "GUID:f2c4776f21005d24ab696f594915f7d9",
+        "Doji.ModelHub",
+        "Doji.Downloads"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

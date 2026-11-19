@@ -32,6 +32,25 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             return floatValues;
         }
 
+        /// <summary>
+        /// Asserts two arrays are equal within a tolerance relative to max(1, |value|),
+        /// and reports the largest difference when they are not.
+        /// </summary>
+        public static void AssertClose(float[] expected, float[] actual, float tolerance, string what) {
+            NUnit.Framework.Assert.That(actual.Length, NUnit.Framework.Is.EqualTo(expected.Length), $"{what}: length");
+            int worst = -1;
+            float worstError = 0f;
+            for (int i = 0; i < expected.Length; i++) {
+                float error = System.Math.Abs(expected[i] - actual[i]) / System.Math.Max(1f, System.Math.Abs(expected[i]));
+                if (!(error <= worstError)) {
+                    worst = i;
+                    worstError = error;
+                }
+            }
+            NUnit.Framework.Assert.That(worstError <= tolerance, $"{what}: largest error {worstError} at index {worst} " +
+                $"(expected {(worst >= 0 ? expected[worst] : 0)}, got {(worst >= 0 ? actual[worst] : 0)}), tolerance {tolerance}");
+        }
+
         public static Tensor<float> LoadTensorFromFile(string fileName) {
             float[] data = LoadFromFile(fileName);
             return new Tensor<float>(new TensorShape(data.Length), data);

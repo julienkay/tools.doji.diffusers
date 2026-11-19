@@ -255,10 +255,9 @@ namespace Doji.AI.Diffusers {
             // get unconditional embeddings for classifier free guidance
             bool zeroOutNegativePrompt = negativePrompt is null && _config.ForceZerosForEmptyPrompt;
             if (doClassifierFreeGuidance && negativePromptEmbeds is null && zeroOutNegativePrompt) {
-                using var zeros = new Tensor<float>(promptEmbeds.shape);
-                negativePromptEmbeds = zeros;
-                using var zerosP = new Tensor<float>(pooledPromptEmbeds.shape);
-                negativePooledPromptEmbeds = zerosP;
+                // Ops owns these and disposes them on the next flush; a `using` would free them before the denoising loop.
+                negativePromptEmbeds = _ops.Zeros<float>(promptEmbeds.shape);
+                negativePooledPromptEmbeds = _ops.Zeros<float>(pooledPromptEmbeds.shape);
             } else if (doClassifierFreeGuidance && negativePromptEmbeds is null) {
                 negativePrompt = negativePrompt ?? "";
                 List<string> uncondTokens;
@@ -328,8 +327,8 @@ namespace Doji.AI.Diffusers {
             var shape = new TensorShape(
                 batchSize * numImagesPerPrompt,
                 Unet.Config.InChannels ?? 4,
-                height / 8,
-                width / 8
+                height / VaeScaleFactor,
+                width / VaeScaleFactor
             );
 
             if (latents == null) {

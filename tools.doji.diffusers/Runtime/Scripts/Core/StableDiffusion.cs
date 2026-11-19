@@ -1,4 +1,6 @@
+using Doji.Downloads;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 using UnityEngine;
@@ -14,30 +16,18 @@ namespace Doji.AI.Diffusers {
     /// to return results and sometimes to take image inputs
     /// - You can use txt2img, img2img, etc. and don't need to handle individual pipelines
     /// For more control you can still use a pipeline directly
-    /// (use <see cref="DiffusionPipeline.FromPretrained(DiffusionModel, BackendType)"/>)
+    /// (use <see cref="DiffusionPipeline.FromPretrainedAsync"/>)
     /// </summary>
+    /// <remarks>
+    /// Models are delivered by AI Model Hub. Create instances with <see cref="FromPretrainedAsync"/>,
+    /// which works on every platform. The constructors load without waiting and work in the Editor
+    /// and for bundled or already downloaded models on desktop and iOS.
+    /// </remarks>
     public class StableDiffusion : IDisposable {
 
-        public DiffusionModel Model {
-            get => _model;
-            set {
-                if (_model == value) return;
-                _model = value;
-                if (Model != null) return;
-                Initialize();
-            }
-        }
-        private DiffusionModel _model;
+        public DiffusionModel Model { get; }
 
-        public BackendType Backend {
-            get => _backend;
-            set {
-                if (_backend == value) return;
-                _backend = value;
-                Initialize();
-            }
-        }
-        private BackendType _backend = BackendType.GPUCompute;
+        public BackendType Backend { get; }
 
         private DiffusionPipeline _txt2img;
         private IImg2ImgPipeline _img2img;
@@ -46,25 +36,43 @@ namespace Doji.AI.Diffusers {
         private const int WIDTH = 512;
         private const int HEIGHT = 512;
 
-        public StableDiffusion(DiffusionModel model) {
-            _model = model;
-            Initialize();
+        public StableDiffusion(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
+            Model = model ?? throw new ArgumentNullException(nameof(model));
+            Backend = backend;
+            Initialize(DiffusionPipeline.FromPretrainedImg2Img(model, backend));
         }
 
-        public StableDiffusion(string modelId) {
-            _model = new DiffusionModel(modelId);
-            Initialize();
+        public StableDiffusion(string modelId, BackendType backend = BackendType.GPUCompute)
+            : this(new DiffusionModel(modelId), backend) { }
+
+        private StableDiffusion(DiffusionModel model, BackendType backend, DiffusionPipeline img2img) {
+            Model = model;
+            Backend = backend;
+            Initialize(img2img);
         }
 
         /// <summary>
-        /// Initialise a Stable diffusion pipeline for the current <see cref="Model"/>
-        /// and the current <see cref="Backend"/>.
+        /// Loads a model for txt2img and img2img generation. Works on every platform:
+        /// models that the project downloads at runtime are fetched on first use.
         /// </summary>
-        private void Initialize() {
-            _txt2img?.Dispose();
-            _img2img?.Dispose();
-            _txt2img = DiffusionPipeline.FromPretrained(Model, Backend);
-            _img2img = _txt2img.As<IImg2ImgPipeline>();
+        /// <param name="model">The model id, for example <c>julienkay/sd-turbo</c>. Null for <see cref="DiffusionModel.Default"/>.</param>
+        public static async Task<StableDiffusion> FromPretrainedAsync(
+            DiffusionModel model = null,
+            BackendType backend = BackendType.GPUCompute,
+            IProgress<DownloadProgress> progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            model ??= DiffusionModel.Default;
+            var img2img = await DiffusionPipeline.FromPretrainedImg2ImgAsync(model, backend, progress, cancellationToken);
+            return new StableDiffusion(model, backend, img2img);
+        }
+
+        /// <summary>
+        /// Sets up the txt2img pipeline from an img2img pipeline, which shares all its components.
+        /// </summary>
+        private void Initialize(DiffusionPipeline img2img) {
+            _img2img = (IImg2ImgPipeline)img2img;
+            _txt2img = (DiffusionPipeline)img2img.As<ITxt2ImgPipeline>();
             if (Result == null) {
                 Result = new RenderTexture(WIDTH, HEIGHT, 0, RenderTextureFormat.ARGB32);
             }

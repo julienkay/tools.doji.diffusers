@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - Unreleased
+
+### Changed
+
+- Models are delivered by AI Model Hub (`tools.doji.model-hub`). The package manifest declares `julienkay/sd-turbo`; add other models to the project's AI Model Hub manifest.
+- Added `FromPretrainedAsync` to all pipelines, `DiffusionPipeline.FromPretrainedImg2ImgAsync`, and `StableDiffusion.FromPretrainedAsync`. `FromPretrained` now loads through AI Model Hub without waiting.
+- `DiffusionModel` names a model and its repository paths; it no longer carries download URLs or Resources/StreamingAssets paths.
+- `StableDiffusion.Model` and `Backend` are read-only. Create a new instance to switch models.
+- Depends on `com.unity.ai.inference` 2.6.1 and Unity 6000.3.
+
+### Removed
+
+- The `Project Settings > Diffusers > Model Hub` page, its downloader and the conversion window. Use `Window > AI Model Hub`.
+- Loading models from `Resources` and `StreamingAssets`.
+- Public `FromPretrained` methods of `Unet`, `TextEncoder`, `VaeEncoder`, `VaeDecoder` and `Scheduler`.
+- `DiffusionModel.__TEST_SD_TINY`. The tests now name their tiny models themselves.
+
+### Fixed
+
+- `StableDiffusionPipeline` and `StableDiffusionXLPipeline` sized the latents for a VAE scale factor of 8. They now use the factor of the model's VAE config.
+- The SDXL pipelines freed the zero negative prompt embeddings before the denoising loop used them, so a run read freed memory: results changed between runs, and the CPU backend returned infinite values.
+- `UnetConfig` reads `attention_head_dim` and `transformer_layers_per_block` given as one number, as diffusers allows.
+- `Unet` supports UNets whose `timestep` input is a scalar, as optimum exports them.
+- `VaeEncoder` supports encoders exported by optimum, which output `latent_parameters` instead of `latent_sample`. It uses the mean of the latent distribution.
+
+### Tests
+
+- The tests use tiny random-weight pipelines instead of the full Stable Diffusion models: the official diffusers test pipelines for SD 1.x and SDXL, and an ONNX export of the SD 2.x test components of diffusers (`julienkay/tiny-stable-diffusion-2-pipe-onnx`). They compare each step, the image and each component with the diffusers library, and with the expected values of the official diffusers tests where those exist. `tools/tiny_pipelines/make_tiny_pipelines.py` makes the reference data.
+
 ## [0.3.6] - 2026-02-20
 
 ### Changed

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "julienkay/sd-turbo",
+      "revision": "3c071e3da77c6e88ec2f174a185ce76ddd801c2a",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "text_encoder/model.onnx", "label": "SD-Turbo Text Encoder" },
+        { "path": "unet/model.onnx", "label": "SD-Turbo UNet" },
+        { "path": "vae_decoder/model.onnx", "label": "SD-Turbo VAE Decoder" },
+        { "path": "vae_encoder/model.onnx", "label": "SD-Turbo VAE Encoder" }
+      ]
+    }
+  ]
+}

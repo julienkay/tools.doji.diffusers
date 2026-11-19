@@ -6,7 +6,8 @@
         "UnityEditor.TestRunner",
         "Doji.Diffusers",
         "Doji.Transformers",
-        "Unity.InferenceEngine"
+        "Unity.InferenceEngine",
+        "Doji.Downloads"
     ],
     "includePlatforms": [
         "Editor"

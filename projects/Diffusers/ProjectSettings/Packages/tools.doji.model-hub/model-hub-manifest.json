@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "hf-internal-testing/tiny-random-OnnxStableDiffusionPipeline",
+      "revision": "a42f662ec86a14033aa8894b954225fa07905134",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "text_encoder/model.onnx" },
+        { "path": "unet/model.onnx" },
+        { "path": "vae_decoder/model.onnx" },
+        { "path": "vae_encoder/model.onnx" }
+      ]
+    },
+    {
+      "id": "julienkay/tiny-stable-diffusion-2-pipe-onnx",
+      "revision": "cc993969d1f40baf0687afe1b243bdd21f98585b",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "text_encoder/config.json" },
+        { "path": "text_encoder/model.onnx" },
+        { "path": "unet/config.json" },
+        { "path": "unet/model.onnx" },
+        { "path": "vae_decoder/config.json" },
+        { "path": "vae_decoder/model.onnx" },
+        { "path": "vae_encoder/config.json" },
+        { "path": "vae_encoder/model.onnx" }
+      ]
+    },
+    {
+      "id": "hf-internal-testing/tiny-stable-diffusion-xl-pipe",
+      "revision": "fa06b5c3d6d45fabd978486616c6dae068519e85",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "tokenizer_2/merges.txt" },
+        { "path": "tokenizer_2/special_tokens_map.json" },
+        { "path": "tokenizer_2/tokenizer_config.json" },
+        { "path": "tokenizer_2/vocab.json" },
+        { "path": "text_encoder/config.json" },
+        { "path": "text_encoder/model.onnx" },
+        { "path": "text_encoder_2/config.json" },
+        { "path": "text_encoder_2/model.onnx" },
+        { "path": "unet/config.json" },
+        { "path": "unet/model.onnx" },
+        { "path": "vae_decoder/config.json" },
+        { "path": "vae_decoder/model.onnx" },
+        { "path": "vae_encoder/config.json" },
+        { "path": "vae_encoder/model.onnx" }
+      ]
+    }
+  ]
+}

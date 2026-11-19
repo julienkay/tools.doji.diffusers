@@ -1,8 +1,9 @@
 {
   "name": "tools.doji.diffusers",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "displayName": "Diffusers",
   "description": "Run diffusion models for image generation with Unity Sentis",
+  "unity": "6000.3",
   "keywords": [
     "ai",
     "stable diffusion",
@@ -10,8 +11,10 @@
     "diffusers"
   ],
   "dependencies": {
-    "com.unity.sentis": "2.1.2",
-    "com.unity.nuget.newtonsoft-json": "3.2.1",
+    "com.unity.ai.inference": "2.6.1",
+    "com.unity.nuget.newtonsoft-json": "3.2.2",
+    "tools.doji.model-hub": "1.0.0",
+    "tools.doji.downloads": "1.0.0",
     "tools.doji.transformers": "0.1.6",
     "tools.doji.sentis-utils": "0.1.1",
     "tools.doji.pngcs": "0.0.0"

@@ -132,6 +132,10 @@ namespace Doji.AI.Diffusers {
             if (_model == null) {
                 throw new NullReferenceException($"{nameof(_model)} was null");
             }
+            // Optimum exports declare the timestep as a scalar; one timestep then serves the whole batch.
+            if (_model.inputs[1].shape.isRankDynamic == false && _model.inputs[1].shape.rank == 0) {
+                shape = new TensorShape();
+            }
             DataType dType = _model.inputs[1].dataType;
             switch (dType) {
                 case DataType.Float:
@@ -145,10 +149,10 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
-        /// Instantiate a Unet from a JSON configuration file.
+        /// Loads the Unet of a diffusion model through AI Model Hub.
         /// </summary>
-        public static Unet FromPretrained(DiffusionModel model, BackendType backend) {
-            return IModel<UnetConfig>.FromPretrained<Unet>(model.Unet, model.UnetConfig, backend);
+        internal static Task<Unet> FromPretrainedAsync(PretrainedFiles files, BackendType backend) {
+            return IModel<UnetConfig>.FromPretrainedAsync<Unet>(files, DiffusionModel.Unet, DiffusionModel.UnetConfig, backend);
         }
 
         public void Dispose() {

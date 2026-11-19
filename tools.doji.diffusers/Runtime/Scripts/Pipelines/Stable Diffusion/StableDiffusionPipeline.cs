@@ -250,9 +250,9 @@ namespace Doji.AI.Diffusers {
         private TensorShape GetLatentsShape() {
             return new TensorShape(
                 batchSize * numImagesPerPrompt,
-                4, // unet.in_channels
-                height / 8,
-                width / 8
+                Unet.Config.InChannels ?? 4,
+                height / VaeScaleFactor,
+                width / VaeScaleFactor
             );
         }
 

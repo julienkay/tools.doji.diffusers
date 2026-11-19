@@ -88,10 +88,10 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
-        /// Instantiate a TextEncoder from a JSON configuration file.
+        /// Loads a text encoder of a diffusion model through AI Model Hub.
         /// </summary>
-        public static TextEncoder FromPretrained(ModelFile modelFile, ModelFile configFile, BackendType backend) {
-            return IModel<TextEncoderConfig>.FromPretrained<TextEncoder>(modelFile, configFile, backend);
+        internal static Task<TextEncoder> FromPretrainedAsync(PretrainedFiles files, string modelPath, string configPath, BackendType backend) {
+            return IModel<TextEncoderConfig>.FromPretrainedAsync<TextEncoder>(files, modelPath, configPath, backend);
         }
 
         public void Dispose() {
