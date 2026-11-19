@@ -281,6 +281,16 @@ namespace Doji.AI.Diffusers {
             };
         }
 
+        /// <summary>
+        /// Copies an output of the last run of <paramref name="textEncoder"/> into a tensor that
+        /// <see cref="_ops"/> owns, so the next run of the encoder cannot overwrite or free it.
+        /// </summary>
+        internal Tensor<float> CopyOwnedOutput(TextEncoder textEncoder, int index) {
+            var output = textEncoder.CopyOutput(index) as Tensor<float>;
+            _ops.WaveOwnership(output);
+            return output;
+        }
+
         internal abstract Embeddings EncodePrompt(
             Input prompt,
             int numImagesPerPrompt,

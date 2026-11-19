@@ -28,8 +28,6 @@ namespace Doji.AI.Diffusers {
 
         public List<(ClipTokenizer Tokenizer, TextEncoder TextEncoder)> Encoders { get; set; }
 
-        private List<Tensor<float>> _promptEmbedsList = new List<Tensor<float>>();
-        private List<Tensor<float>> _negativePromptEmbedsList = new List<Tensor<float>>();
 
         /// <summary>
         /// Initializes a new Stable Diffusion XL pipeline.
@@ -208,6 +206,13 @@ namespace Doji.AI.Diffusers {
             return outputImage;
         }
 
+        /// <summary>
+        /// Encodes the prompt into text encoder hidden states.
+        /// </summary>
+        /// <remarks>
+        /// StableDiffusionXLPipeline.encode_prompt of diffusers. StableDiffusionXLImg2ImgPipeline and
+        /// StableDiffusionXLControlNetPipeline have a copy of this method, as in diffusers; change all copies together.
+        /// </remarks>
         internal override Embeddings EncodePrompt(
             Input prompt,
             int numImagesPerPrompt,
@@ -219,11 +224,10 @@ namespace Doji.AI.Diffusers {
             Tensor<float> negativePooledPromptEmbeds = null)
         {
             int batchSize = GetBatchSize(prompt, promptEmbeds);
-            if (promptEmbeds == null) {
-                _promptEmbedsList.Clear(); 
 
+            if (promptEmbeds == null) {
+                var promptEmbedsList = new List<Tensor<float>>();
                 foreach (var (tokenizer, textEncoder) in Encoders) {
-                    Profiler.BeginSample("CLIPTokenizer Encode Input");
                     var textInputs = tokenizer.Encode(
                         text: prompt,
                         padding: Padding.MaxLength,
@@ -234,32 +238,20 @@ namespace Doji.AI.Diffusers {
                     int[] untruncatedIds = (tokenizer.Encode(text: prompt, padding: Padding.Longest) as InputEncoding).InputIds.ToArray();
 
                     if (untruncatedIds.Length >= textInputIds.Length && !textInputIds.ArrayEqual(untruncatedIds)) {
-                        //TODO: support decoding tokens to text to be able to eventually display to user
                         UnityEngine.Debug.LogWarning("A part of your input was truncated because CLIP can only handle sequences up to " +
-                        $"{tokenizer.ModelMaxLength} tokens.");
+                            $"{tokenizer.ModelMaxLength} tokens.");
                     }
-                    Profiler.EndSample();
 
-                    Profiler.BeginSample("Prepare Text ID Tensor");
                     using Tensor<int> textIdTensor = new Tensor<int>(new TensorShape(batchSize, textInputIds.Length), textInputIds);
-                    Profiler.EndSample();
+                    ModelOutput outputs = textEncoder.Execute(textIdTensor);
 
-                    Profiler.BeginSample("Execute TextEncoder");
-                    textEncoder.Execute(textIdTensor);
-                    Profiler.EndSample();
-
-                    pooledPromptEmbeds = textEncoder.CopyOutput(0) as Tensor<float>;
-                    promptEmbeds = textEncoder.CopyOutput(-2) as Tensor<float>;
-                    _ops.WaveOwnership(pooledPromptEmbeds);
-                    _ops.WaveOwnership(promptEmbeds);
-
-                    Profiler.BeginSample($"Process Input for {numImagesPerPrompt} images per prompt.");
-                    promptEmbeds = _ops.Repeat(promptEmbeds, numImagesPerPrompt, axis: 0);
-                    Profiler.EndSample();
-
-                    _promptEmbedsList.Add(promptEmbeds);
+                    // Only the text encoder with projection has a 2D first output: the pooled embeddings.
+                    if (pooledPromptEmbeds == null && outputs[0].shape.rank == 2) {
+                        pooledPromptEmbeds = CopyOwnedOutput(textEncoder, 0);
+                    }
+                    promptEmbedsList.Add(CopyOwnedOutput(textEncoder, -2));
                 }
-                promptEmbeds = _ops.Concatenate(_promptEmbedsList, -1);
+                promptEmbeds = _ops.Concatenate(promptEmbedsList, -1);
             }
 
             // get unconditional embeddings for classifier free guidance
@@ -269,7 +261,7 @@ namespace Doji.AI.Diffusers {
                 negativePromptEmbeds = _ops.Zeros<float>(promptEmbeds.shape);
                 negativePooledPromptEmbeds = _ops.Zeros<float>(pooledPromptEmbeds.shape);
             } else if (doClassifierFreeGuidance && negativePromptEmbeds is null) {
-                negativePrompt = negativePrompt ?? "";
+                negativePrompt ??= "";
                 List<string> uncondTokens;
                 if (prompt is not null && prompt.GetType() != negativePrompt.GetType()) {
                     throw new ArgumentException($"`negativePrompt` should be the same type as `prompt`, but got {negativePrompt.GetType()} != {prompt.GetType()}.");
@@ -283,9 +275,8 @@ namespace Doji.AI.Diffusers {
                     uncondTokens = (negativePrompt as BatchInput).Sequence as List<string>;
                 }
 
-                _negativePromptEmbedsList.Clear();
+                var negativePromptEmbedsList = new List<Tensor<float>>();
                 foreach (var (tokenizer, textEncoder) in Encoders) {
-                    Profiler.BeginSample("CLIPTokenizer Encode Unconditioned Input");
                     int maxLength = promptEmbeds.shape[1];
                     var uncondInput = tokenizer.Encode<BatchInput>(
                         text: uncondTokens,
@@ -294,35 +285,27 @@ namespace Doji.AI.Diffusers {
                         truncation: Truncation.LongestFirst
                     ) as BatchEncoding;
                     int[] uncondInputIds = uncondInput.InputIds.ToArray();
-                    Profiler.EndSample();
 
-                    Profiler.BeginSample("Prepare Unconditioned Text ID Tensor");
                     using Tensor<int> uncondIdTensor = new Tensor<int>(new TensorShape(batchSize, uncondInputIds.Length), uncondInputIds);
-                    Profiler.EndSample();
+                    ModelOutput outputs = textEncoder.Execute(uncondIdTensor);
 
-                    Profiler.BeginSample("Execute TextEncoder For Unconditioned Input");
-                    var _negativePromptEmbeds = textEncoder.Execute(uncondIdTensor);
-                    Profiler.EndSample();
-
-                    negativePooledPromptEmbeds = _negativePromptEmbeds[0] as Tensor<float>;
-                    negativePromptEmbeds = _negativePromptEmbeds[-2] as Tensor<float>;
-                    _ops.WaveOwnership(negativePromptEmbeds);
-
-                    // duplicate unconditional embeddings for each generation per prompt
-                    Profiler.BeginSample($"Process Unconditional Input for {numImagesPerPrompt} images per prompt.");
-                    negativePromptEmbeds = _ops.Repeat(negativePromptEmbeds, numImagesPerPrompt, axis: 0);
-                    Profiler.EndSample();
-
-                    // For classifier free guidance, we need to do two forward passes.
-                    // Here we concatenate the unconditional and text embeddings into a single batch
-                    // to avoid doing two forward passes
-                    _negativePromptEmbedsList.Add(negativePromptEmbeds);
+                    if (negativePooledPromptEmbeds == null && outputs[0].shape.rank == 2) {
+                        negativePooledPromptEmbeds = CopyOwnedOutput(textEncoder, 0);
+                    }
+                    negativePromptEmbedsList.Add(CopyOwnedOutput(textEncoder, -2));
                 }
-                negativePromptEmbeds = _ops.Concatenate(_negativePromptEmbedsList, -1);
+                negativePromptEmbeds = _ops.Concatenate(negativePromptEmbedsList, -1);
             }
 
+            // duplicate text embeddings for each generation per prompt
+            promptEmbeds = _ops.Repeat(promptEmbeds, numImagesPerPrompt, axis: 0);
+            if (doClassifierFreeGuidance) {
+                negativePromptEmbeds = _ops.Repeat(negativePromptEmbeds, numImagesPerPrompt, axis: 0);
+            }
             pooledPromptEmbeds = _ops.Repeat(pooledPromptEmbeds, numImagesPerPrompt, axis: 0);
-            negativePooledPromptEmbeds = _ops.Repeat(negativePooledPromptEmbeds, numImagesPerPrompt, axis: 0);
+            if (doClassifierFreeGuidance) {
+                negativePooledPromptEmbeds = _ops.Repeat(negativePooledPromptEmbeds, numImagesPerPrompt, axis: 0);
+            }
 
             _ops.ExecuteCommandBufferAndClear();
             return new Embeddings() {
