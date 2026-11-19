@@ -2,33 +2,17 @@
   "version": 1,
   "models": [
     {
-      "id": "hf-internal-testing/tiny-random-OnnxStableDiffusionPipeline",
-      "revision": "a42f662ec86a14033aa8894b954225fa07905134",
+      "id": "julienkay/tiny-stable-diffusion-1-pipe-onnx",
+      "revision": "87731bfeaeaa067225e4d465cb8a43251f6bcd72",
       "files": [
         { "path": "model_index.json" },
         { "path": "scheduler/scheduler_config.json" },
-        { "path": "tokenizer/merges.txt" },
-        { "path": "tokenizer/special_tokens_map.json" },
-        { "path": "tokenizer/tokenizer_config.json" },
-        { "path": "tokenizer/vocab.json" },
-        { "path": "text_encoder/model.onnx" },
-        { "path": "unet/model.onnx" },
-        { "path": "vae_decoder/model.onnx" },
-        { "path": "vae_encoder/model.onnx" }
-      ]
-    },
-    {
-      "id": "julienkay/tiny-stable-diffusion-2-pipe-onnx",
-      "revision": "cc993969d1f40baf0687afe1b243bdd21f98585b",
-      "files": [
-        { "path": "model_index.json" },
-        { "path": "scheduler/scheduler_config.json" },
-        { "path": "tokenizer/merges.txt" },
-        { "path": "tokenizer/special_tokens_map.json" },
-        { "path": "tokenizer/tokenizer_config.json" },
-        { "path": "tokenizer/vocab.json" },
         { "path": "text_encoder/config.json" },
         { "path": "text_encoder/model.onnx" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
         { "path": "unet/config.json" },
         { "path": "unet/model.onnx" },
         { "path": "vae_decoder/config.json" },
@@ -38,11 +22,35 @@
       ]
     },
     {
-      "id": "hf-internal-testing/tiny-stable-diffusion-xl-pipe",
-      "revision": "fa06b5c3d6d45fabd978486616c6dae068519e85",
+      "id": "julienkay/tiny-stable-diffusion-2-pipe-onnx",
+      "revision": "a94652c9023b1732e78f5abcd2ce95266fef4f3e",
       "files": [
         { "path": "model_index.json" },
         { "path": "scheduler/scheduler_config.json" },
+        { "path": "text_encoder/config.json" },
+        { "path": "text_encoder/model.onnx" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "unet/config.json" },
+        { "path": "unet/model.onnx" },
+        { "path": "vae_decoder/config.json" },
+        { "path": "vae_decoder/model.onnx" },
+        { "path": "vae_encoder/config.json" },
+        { "path": "vae_encoder/model.onnx" }
+      ]
+    },
+    {
+      "id": "julienkay/tiny-stable-diffusion-xl-pipe-onnx",
+      "revision": "ceeef64525dc98ec1af2ee0247be16c9700d6f35",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "text_encoder/config.json" },
+        { "path": "text_encoder/model.onnx" },
+        { "path": "text_encoder_2/config.json" },
+        { "path": "text_encoder_2/model.onnx" },
         { "path": "tokenizer/merges.txt" },
         { "path": "tokenizer/special_tokens_map.json" },
         { "path": "tokenizer/tokenizer_config.json" },
@@ -51,10 +59,6 @@
         { "path": "tokenizer_2/special_tokens_map.json" },
         { "path": "tokenizer_2/tokenizer_config.json" },
         { "path": "tokenizer_2/vocab.json" },
-        { "path": "text_encoder/config.json" },
-        { "path": "text_encoder/model.onnx" },
-        { "path": "text_encoder_2/config.json" },
-        { "path": "text_encoder_2/model.onnx" },
         { "path": "unet/config.json" },
         { "path": "unet/model.onnx" },
         { "path": "vae_decoder/config.json" },

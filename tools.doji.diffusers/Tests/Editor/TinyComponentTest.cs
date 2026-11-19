@@ -84,7 +84,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     public class TinyComponentTestSD : TinyComponentTest {
         protected override string Prefix => "tiny_sd";
         protected override DiffusionModel Model => TinyModels.SD;
-        protected override TensorShape LatentsShape => new TensorShape(1, 4, 64, 64);
+        protected override TensorShape LatentsShape => new TensorShape(1, 4, 32, 32);
     }
 
     public class TinyComponentTestSD2 : TinyComponentTest {

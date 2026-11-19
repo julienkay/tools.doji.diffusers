@@ -1,0 +1,43 @@
+# Tiny pipelines
+
+`make_tiny_pipelines.py` builds the tiny random-weight pipelines of the tests and their reference data in
+`tools.doji.diffusers/Tests/Editor/Resources`. Each pipeline has the dummy components of an official
+diffusers fast test (diffusers 0.43.0), exported to ONNX:
+
+| Name   | Official test                                                        | Repository                                    |
+|--------|----------------------------------------------------------------------|-----------------------------------------------|
+| `sd`   | `tests/pipelines/stable_diffusion/test_stable_diffusion.py`          | `julienkay/tiny-stable-diffusion-1-pipe-onnx`  |
+| `sd2`  | `tests/pipelines/stable_diffusion_2/test_stable_diffusion.py`        | `julienkay/tiny-stable-diffusion-2-pipe-onnx`  |
+| `sdxl` | `tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py`    | `julienkay/tiny-stable-diffusion-xl-pipe-onnx` |
+
+The C# pipelines follow the diffusers release in `requirements.txt`. To move to a newer release, update
+the pins, the dummy components and the expected slices in the script, then run all steps again.
+
+## Environments
+
+diffusers 0.43 needs transformers 5 and huggingface-hub 1 or later. optimum-onnx still needs transformers 4
+and huggingface-hub 0.x. So the script runs in two virtual environments:
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+python -m venv .venv-export
+.venv-export/Scripts/python -m pip install -r requirements-export.txt
+```
+
+## Steps
+
+```powershell
+.venv/Scripts/python make_tiny_pipelines.py save <work>/torch
+.venv-export/Scripts/python make_tiny_pipelines.py export <work>/torch <work>/onnx
+.venv/Scripts/python make_tiny_pipelines.py references --onnx-root <work>/onnx
+.venv/Scripts/python make_tiny_pipelines.py upload <work>/onnx
+```
+
+1. `save` builds the dummy pipelines in torch and saves them in a layout that transformers 4 can read.
+2. `export` exports them to ONNX with optimum.
+3. `references --onnx-root` checks that each ONNX model computes what its torch model computes, and that the
+   diffusers pipeline gives the official expected slice. It writes the reference data.
+4. `upload` uploads the exports and prints the commit of each repository. Put these commits in `PIPELINES`
+   in the script and in `projects/Diffusers/ProjectSettings/Packages/tools.doji.model-hub/model-hub-manifest.json`.
+   Then run `references` without `--onnx-root` to make the data from the uploaded files.

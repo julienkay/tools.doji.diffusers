@@ -40,6 +40,13 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         [Test]
+        public void EncodePrompt_WithANegativePrompt_MatchesDiffusers() {
+            var embeddings = _pipeline.EncodePrompt(TinyModels.Prompt, 1, true, negativePrompt: "blurry");
+            TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_sdxl_negative_prompt_embeds"), embeddings.NegativePromptEmbeds.DownloadToArray(), 1e-4f, "negative prompt embeddings");
+            TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_sdxl_negative_pooled_prompt_embeds"), embeddings.NegativePooledPromptEmbeds.DownloadToArray(), 1e-4f, "negative pooled prompt embeddings");
+        }
+
+        [Test]
         public void EncodePrompt_WithoutAPrompt_TakesTheBatchSizeFromThePromptEmbeddings() {
             var encoded = _pipeline.EncodePrompt(TinyModels.Prompt, 1, true);
             var embeddings = _pipeline.EncodePrompt(null, 1, true,

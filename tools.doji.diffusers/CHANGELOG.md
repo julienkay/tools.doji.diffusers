@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Tests
 
-- The tests use tiny random-weight pipelines instead of the full Stable Diffusion models: the official diffusers test pipelines for SD 1.x and SDXL, and an ONNX export of the SD 2.x test components of diffusers (`julienkay/tiny-stable-diffusion-2-pipe-onnx`). They compare each step, the image and each component with the diffusers library, and with the expected values of the official diffusers tests where those exist. `tools/tiny_pipelines/make_tiny_pipelines.py` makes the reference data.
+- The tests use tiny random-weight pipelines instead of the full Stable Diffusion models. Each one has the dummy components of an official diffusers 0.43 fast test for SD 1.x, SD 2.x and SDXL, exported to ONNX (`julienkay/tiny-stable-diffusion-1-pipe-onnx`, `-2-pipe-onnx`, `-xl-pipe-onnx`). The tests compare each step, the image and each component with the diffusers library, and the image with the expected slice of the official test, at its tolerance. `tools/tiny_pipelines/make_tiny_pipelines.py` makes the pipelines and the reference data.
 
 ## [0.3.6] - 2026-02-20
 

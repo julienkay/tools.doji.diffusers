@@ -21,9 +21,13 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         protected virtual int Steps => 2;
 
         /// <summary>
-        /// The image slice the official diffusers test expects, or null if that test has no such slice.
+        /// The image slice the official diffusers test expects.
         /// </summary>
-        protected virtual float[] OfficialSlice => null;
+        protected abstract float[] OfficialSlice { get; }
+
+        /// <summary>
+        /// The tolerance of the official diffusers test (atol).
+        /// </summary>
         protected virtual float OfficialTolerance => 1e-2f;
 
         protected DiffusionPipeline _pipeline;
@@ -87,9 +91,6 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [Test]
         public void Image_MatchesTheOfficialDiffusersTest() {
-            if (OfficialSlice == null) {
-                Assert.Ignore("The official diffusers test of this pipeline has no expected image slice.");
-            }
             TestUtils.AssertClose(OfficialSlice, ImageSlice(), OfficialTolerance, "image slice of the official diffusers test");
         }
 
@@ -111,16 +112,17 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     }
 
     /// <summary>
-    /// Stable Diffusion 1.x. Same inputs as test_pipeline_default_ddim of diffusers'
-    /// OnnxStableDiffusionPipelineFastTests: 512x512, 2 steps, guidance 7.5, latents from np.random.RandomState(0).
+    /// Stable Diffusion 1.x. Same inputs as test_stable_diffusion_ddim of diffusers'
+    /// tests/pipelines/stable_diffusion/test_stable_diffusion.py: 64x64, 2 steps, guidance 6.0,
+    /// latents from torch.Generator("cpu").manual_seed(0).
     /// </summary>
     public class TinyPipelineTestSD : TinyPipelineTest {
         protected override string Prefix => "tiny_sd";
         protected override DiffusionModel Model => TinyModels.SD;
-        protected override TensorShape LatentsShape => new TensorShape(1, 4, 64, 64);
-        protected override int Size => 512;
-        protected override float GuidanceScale => 7.5f;
-        protected override float[] OfficialSlice => new[] { 0.65072f, 0.58492f, 0.48219f, 0.55521f, 0.53180f, 0.55939f, 0.50697f, 0.39800f, 0.46455f };
+        protected override TensorShape LatentsShape => new TensorShape(1, 4, 32, 32);
+        protected override int Size => 64;
+        protected override float GuidanceScale => 6f;
+        protected override float[] OfficialSlice => new[] { 0.1641f, 0.4640f, 0.4864f, 0.2683f, 0.3652f, 0.4507f, 0.5290f, 0.3307f, 0.3977f };
 
         [Test]
         public void Generate_RejectsANullPrompt() {
@@ -136,12 +138,8 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
     /// <summary>
     /// Stable Diffusion 2.x. Same inputs as test_stable_diffusion_ddim of diffusers'
-    /// StableDiffusion2PipelineFastTests: 64x64, 2 steps, guidance 6.0, latents from torch.Generator("cpu").manual_seed(0).
+    /// tests/pipelines/stable_diffusion_2/test_stable_diffusion.py: 64x64, 2 steps, guidance 6.0.
     /// </summary>
-    /// <remarks>
-    /// The diffusers version that made the reference data differs from the official slice by up to 0.0123,
-    /// so that comparison allows 2e-2.
-    /// </remarks>
     public class TinyPipelineTestSD2 : TinyPipelineTest {
         protected override string Prefix => "tiny_sd2";
         protected override DiffusionModel Model => TinyModels.SD2;
@@ -149,12 +147,11 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         protected override int Size => 64;
         protected override float GuidanceScale => 6f;
         protected override float[] OfficialSlice => new[] { 0.5679f, 0.6010f, 0.5052f, 0.5159f, 0.5389f, 0.4739f, 0.5074f, 0.4872f, 0.4843f };
-        protected override float OfficialTolerance => 2e-2f;
     }
 
     /// <summary>
-    /// Stable Diffusion XL: 64x64, 2 steps, guidance 5.0. The reference data comes from diffusers'
-    /// StableDiffusionXLPipeline with the torch weights of the same repository.
+    /// Stable Diffusion XL. Same inputs as test_stable_diffusion_xl_euler of diffusers'
+    /// tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py: 64x64, 2 steps, guidance 5.0.
     /// </summary>
     public class TinyPipelineTestSDXL : TinyPipelineTest {
         protected override string Prefix => "tiny_sdxl";
@@ -162,5 +159,6 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         protected override TensorShape LatentsShape => new TensorShape(1, 4, 32, 32);
         protected override int Size => 64;
         protected override float GuidanceScale => 5f;
+        protected override float[] OfficialSlice => new[] { 0.5556f, 0.5318f, 0.4649f, 0.4321f, 0.4824f, 0.4624f, 0.5183f, 0.4981f, 0.4692f };
     }
 }

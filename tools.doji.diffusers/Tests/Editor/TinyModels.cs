@@ -2,27 +2,26 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
     /// <summary>
     /// Tiny pipelines with random weights, for regression tests against the official diffusers library.
+    /// Each one is made of the dummy components of an official diffusers fast test, exported to ONNX.
     /// The companion project's model-hub manifest pins their revisions.
-    /// tools/tiny_pipelines/make_tiny_pipelines.py writes the reference data in Resources.
+    /// tools/tiny_pipelines/make_tiny_pipelines.py makes them and writes the reference data in Resources.
     /// </summary>
     public static class TinyModels {
 
         /// <summary>
-        /// Stable Diffusion 1.x shape. The official ONNX test pipeline of diffusers'
-        /// OnnxStableDiffusionPipelineFastTests.
+        /// Stable Diffusion 1.x: the dummy components of diffusers' tests/pipelines/stable_diffusion/test_stable_diffusion.py.
         /// </summary>
-        public static readonly DiffusionModel SD = "hf-internal-testing/tiny-random-OnnxStableDiffusionPipeline";
+        public static readonly DiffusionModel SD = "julienkay/tiny-stable-diffusion-1-pipe-onnx";
 
         /// <summary>
-        /// Stable Diffusion 2.x shape: the dummy components of diffusers' StableDiffusion2PipelineFastTests,
-        /// exported to ONNX with optimum.
+        /// Stable Diffusion 2.x: the dummy components of diffusers' tests/pipelines/stable_diffusion_2/test_stable_diffusion.py.
         /// </summary>
         public static readonly DiffusionModel SD2 = "julienkay/tiny-stable-diffusion-2-pipe-onnx";
 
         /// <summary>
-        /// Stable Diffusion XL shape. The official tiny SDXL test pipeline, which includes ONNX exports.
+        /// Stable Diffusion XL: the dummy components of diffusers' tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py.
         /// </summary>
-        public static readonly DiffusionModel SDXL = "hf-internal-testing/tiny-stable-diffusion-xl-pipe";
+        public static readonly DiffusionModel SDXL = "julienkay/tiny-stable-diffusion-xl-pipe-onnx";
 
         /// <summary>
         /// The prompt of the official diffusers tests.
