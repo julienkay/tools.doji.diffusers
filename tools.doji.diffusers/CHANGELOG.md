@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Loading models from `Resources` and `StreamingAssets`.
 - Public `FromPretrained` methods of `Unet`, `TextEncoder`, `VaeEncoder`, `VaeDecoder` and `Scheduler`.
 - `DiffusionModel.__TEST_SD_TINY`. The tests now name their tiny models themselves.
+- The `NonZero` extension method, which was not implemented. Use `Ops.NonZero` of `tools.doji.sentis-utils`.
 
 ### Fixed
 
