@@ -86,7 +86,7 @@ namespace Doji.AI.Diffusers {
         public static readonly DiffusionModel SD_XL_TURBO = new DiffusionModel("stabilityai/sdxl-turbo");
 
         /// <summary>
-        /// The model the package manifest declares. AI Model Hub downloads it when the package is installed.
+        /// The model <see cref="StableDiffusion"/> loads when none is given.
         /// </summary>
         public static readonly DiffusionModel Default = SD_TURBO;
 

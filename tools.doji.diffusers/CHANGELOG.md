@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
-- Models are delivered by AI Model Hub (`tools.doji.model-hub`). The package manifest declares `julienkay/sd-turbo`; add other models to the project's AI Model Hub manifest.
+- Models are delivered by AI Model Hub (`tools.doji.model-hub`). The package declares no model: list the models in the project's AI Model Hub manifest.
 - Added `FromPretrainedAsync` to all pipelines, `DiffusionPipeline.FromPretrainedImg2ImgAsync`, and `StableDiffusion.FromPretrainedAsync`. `FromPretrained` now loads through AI Model Hub without waiting.
 - `DiffusionModel` names a model and its repository paths; it no longer carries download URLs or Resources/StreamingAssets paths.
 - `StableDiffusion.Model` and `Backend` are read-only. Create a new instance to switch models.

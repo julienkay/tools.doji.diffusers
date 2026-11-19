@@ -44,7 +44,7 @@ namespace Doji.AI.Diffusers {
 
     /// <summary>
     /// Loading of pretrained pipelines. All model files come from AI Model Hub (<c>tools.doji.model-hub</c>):
-    /// the model must be listed in a <c>model-hub-manifest.json</c> (the package's own, or the project's in
+    /// the model must be listed in a <c>model-hub-manifest.json</c> (for example the project's in
     /// Project Settings > Doji > AI > AI Model Hub) and downloaded in Window > AI Model Hub.
     /// </summary>
     public partial class DiffusionPipeline {

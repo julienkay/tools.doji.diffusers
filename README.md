@@ -34,8 +34,7 @@ As of today only a limited number of pipelines and schedulers are supported (see
 
 Models are delivered by [AI Model Hub] (`tools.doji.model-hub`), which is installed with this package.
 
-- The package manifest (`model-hub-manifest.json`) declares the default model, [julienkay/sd-turbo]. After installing, AI Model Hub asks once to download it. You can also open `Window > AI Model Hub`.
-- To use another model, add it to the project's manifest in `Project Settings > Doji > AI > AI Model Hub` and download it there. List the files the pipeline reads: `model_index.json`, `scheduler/scheduler_config.json`, the `tokenizer/` files, and the `.onnx` files of `text_encoder`, `unet`, `vae_decoder` and (for img2img) `vae_encoder`. SDXL models also need `tokenizer_2/` and `text_encoder_2/`. Configs such as `unet/config.json` are read when listed.
+- The package declares no model. Add the models you use, for example the default model [julienkay/sd-turbo], to the project's manifest in `Project Settings > Doji > AI > AI Model Hub` and download them there or in `Window > AI Model Hub`. List the files the pipeline reads: `model_index.json`, `scheduler/scheduler_config.json`, the `tokenizer/` files, and the `.onnx` files of `text_encoder`, `unet`, `vae_decoder` and (for img2img) `vae_encoder`. SDXL models also need `tokenizer_2/` and `text_encoder_2/`. Configs such as `unet/config.json` are read when listed.
 - Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say.
 
 Review each model's license on Hugging Face before you use it.
