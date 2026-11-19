@@ -51,6 +51,7 @@ namespace Doji.AI.Diffusers {
                 throw new NullReferenceException($"{nameof(_worker)} was null");
             }
 
+            Ops.ThrowIfDisposed(inputIds);
             _worker.Schedule(inputIds);
             _output.GetOutputs(_model, _worker);
             return _output;
@@ -67,6 +68,7 @@ namespace Doji.AI.Diffusers {
                 throw new NullReferenceException($"{nameof(_worker)} was null");
             }
 
+            Ops.ThrowIfDisposed(inputIds);
             var schedule = _worker.ScheduleIterable(inputIds);
             int i = 0;
             while (schedule.MoveNext()) {

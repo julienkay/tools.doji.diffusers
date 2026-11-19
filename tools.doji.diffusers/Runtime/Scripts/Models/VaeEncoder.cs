@@ -49,6 +49,7 @@ namespace Doji.AI.Diffusers {
                 throw new NullReferenceException($"{nameof(_worker)} was null");
             }
 
+            Ops.ThrowIfDisposed(sample);
             _worker.Schedule(sample);
             return _worker.PeekOutput(0) as Tensor<float>;
         }

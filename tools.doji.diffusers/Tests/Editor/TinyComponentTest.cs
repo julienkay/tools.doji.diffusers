@@ -62,6 +62,17 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         [Test]
+        public void Unet_RejectsADisposedInput() {
+            float[] embeds = TestUtils.LoadFromFile($"{Prefix}_prompt_embeds");
+            using Unet unet = PretrainedFiles.Complete(Unet.FromPretrainedAsync(PretrainedFiles.Open(Model), Backend));
+            Tensor<float> latents = Latents();
+            latents.Dispose();
+            using Tensor<float> promptEmbeds = new Tensor<float>(new TensorShape(1, 77, embeds.Length / 77), embeds);
+            using Tensor timestep = unet.CreateTimestep(new TensorShape(1), Timestep);
+            Assert.Throws<System.ObjectDisposedException>(() => unet.Execute(latents, timestep, promptEmbeds));
+        }
+
+        [Test]
         public void VaeDecoder_MatchesOnnxRuntime() {
             using VaeDecoder decoder = PretrainedFiles.Complete(VaeDecoder.FromPretrainedAsync(PretrainedFiles.Open(Model), Backend));
             using Tensor<float> latents = Latents();

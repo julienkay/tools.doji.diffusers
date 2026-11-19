@@ -46,6 +46,7 @@ namespace Doji.AI.Diffusers {
                 throw new NullReferenceException($"{nameof(_worker)} was null");
             }
 
+            Ops.ThrowIfDisposed(latentSample);
             _worker.Schedule(latentSample);
             return _worker.PeekOutput("sample") as Tensor<float>;
         }
@@ -61,6 +62,7 @@ namespace Doji.AI.Diffusers {
                 throw new NullReferenceException($"{nameof(_worker)} was null");
             }
 
+            Ops.ThrowIfDisposed(latentSample);
             var schedule = _worker.ScheduleIterable(latentSample);
             int i = 0;
             while (schedule.MoveNext()) {

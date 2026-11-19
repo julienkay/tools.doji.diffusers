@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - The SDXL pipelines freed the zero negative prompt embeddings before the denoising loop used them, so a run read freed memory: results changed between runs, and the CPU backend returned infinite values.
 - `UnetConfig` reads `attention_head_dim` and `transformer_layers_per_block` given as one number, as diffusers allows.
 - `Unet` supports UNets whose `timestep` input is a scalar, as optimum exports them.
+- `Unet` finds its `timestep` input by name. Before, it used the second input, so a model with another input order failed the data type check.
+- `Unet`, `TextEncoder`, `VaeEncoder` and `VaeDecoder` throw an `ObjectDisposedException` for a disposed input. Before, the model read freed memory and returned wrong values with no error.
 - `VaeEncoder` supports encoders exported by optimum, which output `latent_parameters` instead of `latent_sample`. It uses the mean of the latent distribution.
 
 ### Tests
