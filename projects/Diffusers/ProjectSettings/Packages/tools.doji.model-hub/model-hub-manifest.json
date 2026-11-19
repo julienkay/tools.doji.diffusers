@@ -68,6 +68,22 @@
       ]
     },
     {
+      "id": "julienkay/stable-diffusion-v1-5",
+      "revision": "af7e946b623562e93c495e019b59645532b78712",
+      "files": [
+        { "path": "model_index.json" },
+        { "path": "scheduler/scheduler_config.json" },
+        { "path": "text_encoder/model.onnx", "optional": true, "label": "SD 1.5 Text Encoder (470 MB)" },
+        { "path": "tokenizer/merges.txt" },
+        { "path": "tokenizer/special_tokens_map.json" },
+        { "path": "tokenizer/tokenizer_config.json" },
+        { "path": "tokenizer/vocab.json" },
+        { "path": "unet/model.onnx", "optional": true, "label": "SD 1.5 UNet (3.2 GB)" },
+        { "path": "vae_decoder/model.onnx", "optional": true, "label": "SD 1.5 VAE Decoder (189 MB)" },
+        { "path": "vae_encoder/model.onnx", "optional": true, "label": "SD 1.5 VAE Encoder (130 MB)" }
+      ]
+    },
+    {
       "id": "julienkay/stable-diffusion-2-1",
       "revision": "b45e6c3f717bb61137b95f14f10e6670c09263ea",
       "files": [
