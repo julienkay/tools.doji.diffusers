@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Unity.Sentis;
+using Unity.InferenceEngine;
 using UnityEngine;
 using static UnityEngine.Networking.UnityWebRequest;
 
@@ -14,9 +14,9 @@ namespace Doji.AI.Diffusers.Samples {
         private const int HEIGHT = 512;
         public RenderTexture Result;
 
-        private void Start() {
-            // load any model using StableDiffusionPipeline
-            var pipe = StableDiffusionPipeline.FromPretrained("julienkay/sd-turbo");
+        private async void Start() {
+            // load any model using StableDiffusionPipeline (delivered by AI Model Hub)
+            var pipe = await StableDiffusionPipeline.FromPretrainedAsync(DiffusionModel.SD_TURBO);
 
             // Wrap the pipeline in StreamDiffusion
             stream = new StreamDiffusion(
@@ -41,6 +41,9 @@ namespace Doji.AI.Diffusers.Samples {
         }
 
         private void Update() {
+            if (stream == null || Result == null) {
+                return; // still loading
+            }
             // Run the stream infinitely
             var x_output = stream.Update(init_image);
             TextureConverter.RenderToTexture(x_output, Result);

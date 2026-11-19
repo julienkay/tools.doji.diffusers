@@ -11,7 +11,7 @@ namespace Doji.AI.Diffusers.Samples {
         public TMP_Dropdown ModelDropdown;
         public TMP_Text ModelInfo;
 
-        public Model Model = Model.SD_1_5;
+        public Model Model = Model.SD_TURBO;
         public string CustomModel = "";
         public int Resolution = 512;
         public int Steps = 20;
@@ -23,8 +23,8 @@ namespace Doji.AI.Diffusers.Samples {
 
         private const string _negativePrompts = "worst quality, normal quality, low quality, low res, blurry, text, watermark, logo, banner, extra digits, cropped, jpeg artifacts, signature, username, error, sketch ,duplicate, ugly, monochrome, horror, geometry, mutation, disgusting";
 
-        private void Start() {
-            _stableDiffusion = new StableDiffusion(Model.GetModelInfo(CustomModel));
+        private async void Start() {
+            await LoadModelAsync(Model.GetModelInfo(CustomModel));
 
             List<TMP_Dropdown.OptionData> options = new List<TMP_Dropdown.OptionData>();
             for (int i = 0; i < Enum.GetNames(typeof(Model)).Length; i++) {
@@ -35,10 +35,33 @@ namespace Doji.AI.Diffusers.Samples {
             ModelDropdown.value = (int)Model; 
         }
 
-        private void OnModelChanged(int modelIndex) {
+        private async void OnModelChanged(int modelIndex) {
             var model = ((Model)modelIndex).GetModelInfo(CustomModel);
-            if (_stableDiffusion.Model != model) {
-                _stableDiffusion.Model = model;
+            if (_stableDiffusion?.Model != model) {
+                await LoadModelAsync(model);
+            }
+        }
+
+        /// <summary>
+        /// Loads a model through AI Model Hub. Models other than SD-Turbo must be listed in the project's
+        /// model-hub manifest (Project Settings > Doji > AI > AI Model Hub) and downloaded first.
+        /// </summary>
+        private async Task LoadModelAsync(DiffusionModel model) {
+            _stableDiffusion?.Dispose();
+            _stableDiffusion = null;
+            if (ModelInfo != null) {
+                ModelInfo.text = $"Loading {model}...";
+            }
+            try {
+                _stableDiffusion = await StableDiffusion.FromPretrainedAsync(model);
+                if (ModelInfo != null) {
+                    ModelInfo.text = model.ToString();
+                }
+            } catch (Exception e) {
+                Debug.LogException(e);
+                if (ModelInfo != null) {
+                    ModelInfo.text = $"Could not load {model}. See the Console.";
+                }
             }
         }
 
