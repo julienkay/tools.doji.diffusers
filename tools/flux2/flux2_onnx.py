@@ -19,6 +19,9 @@ the batch norm of the latents and the patchify, then decodes, as the end of the 
 
 Usage (reference environment, see tools/tiny_pipelines/README.md):
   python flux2_onnx.py <diffusers repo or folder> <out_dir> [--revision <commit>]
+
+It loads one component at a time, so the 4B model exports in 32 GB of RAM. The output is float32:
+AI Model Hub quantizes it to float16 or uint8 at import.
 """
 import argparse
 import json
@@ -116,68 +119,111 @@ def _write_json(path, data):
         f.write("\n")
 
 
-def export(pipe, out, tokenizer_dir, text_encoder_out_layers=DEFAULT_OUT_LAYERS):
-    """
-    Exports `pipe` to `out`. `tokenizer_dir` holds the tokenizer.json and tokenizer_config.json to ship:
-    transformers saves its own rewrite of them, so copy the original files unchanged.
-    """
-    torch.set_grad_enabled(False)
-    for component in pipe.components.values():
-        if hasattr(component, "eval"):
-            component.eval()
+SEQ_LEN = 8
 
-    seq_len = 8
-    input_ids = torch.zeros(1, seq_len, dtype=torch.int64)
-    attention_mask = torch.ones(1, seq_len, dtype=torch.int64)
-    _export(TextEncoder(pipe.text_encoder, text_encoder_out_layers), (input_ids, attention_mask),
+
+def export_text_encoder(text_encoder, out, text_encoder_out_layers=DEFAULT_OUT_LAYERS):
+    input_ids = torch.zeros(1, SEQ_LEN, dtype=torch.int64)
+    attention_mask = torch.ones(1, SEQ_LEN, dtype=torch.int64)
+    _export(TextEncoder(text_encoder, text_encoder_out_layers), (input_ids, attention_mask),
             os.path.join(out, "text_encoder", "model.onnx"), ["input_ids", "attention_mask"], ["prompt_embeds"],
             {"input_ids": {0: "batch", 1: "sequence"}, "attention_mask": {0: "batch", 1: "sequence"},
              "prompt_embeds": {0: "batch", 1: "sequence"}})
+    _write_json(os.path.join(out, "text_encoder", "config.json"),
+                text_encoder.config.to_dict() | {"architectures": [type(text_encoder).__name__]})
 
-    config = pipe.transformer.config
+
+def export_transformer(transformer, out):
+    from diffusers import Flux2KleinPipeline
+
+    config = transformer.config
     channels = config.in_channels
     hidden_states = torch.zeros(1, 4, channels)
-    encoder_hidden_states = torch.zeros(1, seq_len, config.joint_attention_dim)
+    encoder_hidden_states = torch.zeros(1, SEQ_LEN, config.joint_attention_dim)
     timestep = torch.ones(1)
-    img_ids = pipe._prepare_latent_ids(torch.zeros(1, channels, 2, 2))
-    txt_ids = pipe._prepare_text_ids(encoder_hidden_states)
-    _export(Transformer(pipe.transformer), (hidden_states, encoder_hidden_states, timestep, img_ids, txt_ids),
+    img_ids = Flux2KleinPipeline._prepare_latent_ids(torch.zeros(1, channels, 2, 2))
+    txt_ids = Flux2KleinPipeline._prepare_text_ids(encoder_hidden_states)
+    _export(Transformer(transformer), (hidden_states, encoder_hidden_states, timestep, img_ids, txt_ids),
             os.path.join(out, "transformer", "model.onnx"),
             ["hidden_states", "encoder_hidden_states", "timestep", "img_ids", "txt_ids"], ["out_sample"],
             {"hidden_states": {0: "batch", 1: "image_sequence"}, "encoder_hidden_states": {0: "batch", 1: "text_sequence"},
              "timestep": {0: "batch"}, "img_ids": {0: "batch", 1: "image_sequence"}, "txt_ids": {0: "batch", 1: "text_sequence"},
              "out_sample": {0: "batch", 1: "image_sequence"}})
+    _write_json(os.path.join(out, "transformer", "config.json"), dict(config) | {"_class_name": "Flux2Transformer2DModel"})
 
+
+def export_vae_decoder(vae, out, channels):
+    """`channels` is the transformer's in_channels: the patchified latent channels."""
     latent_sample = torch.zeros(1, channels, 2, 2)
-    _export(VaeDecoder(pipe.vae), (latent_sample,), os.path.join(out, "vae_decoder", "model.onnx"), ["latent_sample"], ["sample"],
+    _export(VaeDecoder(vae), (latent_sample,), os.path.join(out, "vae_decoder", "model.onnx"), ["latent_sample"], ["sample"],
             {"latent_sample": {0: "batch", 2: "height", 3: "width"}, "sample": {0: "batch", 2: "height", 3: "width"}})
+    _write_json(os.path.join(out, "vae_decoder", "config.json"), dict(vae.config) | {"_class_name": "AutoencoderKLFlux2"})
 
+
+def export_pipeline_files(out, is_distilled, scheduler_config, tokenizer_dir, text_encoder_out_layers=DEFAULT_OUT_LAYERS):
+    """
+    The pipeline config, the scheduler config and the tokenizer. `tokenizer_dir` holds the tokenizer.json and
+    tokenizer_config.json to ship: transformers saves its own rewrite of them, so copy the original files unchanged.
+    """
     _write_json(os.path.join(out, "model_index.json"), {
         "_class_name": "Flux2KleinPipeline", "_diffusers_version": diffusers.__version__,
-        "is_distilled": bool(pipe.config.is_distilled), "text_encoder_out_layers": list(text_encoder_out_layers)})
-    _write_json(os.path.join(out, "scheduler", "scheduler_config.json"), dict(pipe.scheduler.config) | {"_class_name": "FlowMatchEulerDiscreteScheduler"})
-    _write_json(os.path.join(out, "text_encoder", "config.json"),
-                pipe.text_encoder.config.to_dict() | {"architectures": [type(pipe.text_encoder).__name__]})
-    _write_json(os.path.join(out, "transformer", "config.json"), dict(pipe.transformer.config) | {"_class_name": "Flux2Transformer2DModel"})
-    _write_json(os.path.join(out, "vae_decoder", "config.json"), dict(pipe.vae.config) | {"_class_name": "AutoencoderKLFlux2"})
+        "is_distilled": bool(is_distilled), "text_encoder_out_layers": list(text_encoder_out_layers)})
+    _write_json(os.path.join(out, "scheduler", "scheduler_config.json"), dict(scheduler_config) | {"_class_name": "FlowMatchEulerDiscreteScheduler"})
+    os.makedirs(os.path.join(out, "tokenizer"), exist_ok=True)
     for name in ("tokenizer.json", "tokenizer_config.json"):
-        os.makedirs(os.path.join(out, "tokenizer"), exist_ok=True)
         shutil.copy(os.path.join(tokenizer_dir, name), os.path.join(out, "tokenizer", name))
 
 
+def export(pipe, out, tokenizer_dir, text_encoder_out_layers=DEFAULT_OUT_LAYERS):
+    """Exports a loaded pipeline to `out`."""
+    torch.set_grad_enabled(False)
+    for component in pipe.components.values():
+        if hasattr(component, "eval"):
+            component.eval()
+    export_text_encoder(pipe.text_encoder, out, text_encoder_out_layers)
+    export_transformer(pipe.transformer, out)
+    export_vae_decoder(pipe.vae, out, pipe.transformer.config.in_channels)
+    export_pipeline_files(out, pipe.config.is_distilled, pipe.scheduler.config, tokenizer_dir, text_encoder_out_layers)
+
+
 def main():
+    """
+    Loads one component at a time, in bfloat16, and exports it in float32, so that a 4B model fits in 32 GB of RAM.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("model")
     parser.add_argument("out")
     parser.add_argument("--revision")
     args = parser.parse_args()
 
-    from diffusers import Flux2KleinPipeline
+    import gc
+    from diffusers import AutoencoderKLFlux2, FlowMatchEulerDiscreteScheduler, Flux2Transformer2DModel
     from huggingface_hub import snapshot_download
+    from transformers import Qwen3ForCausalLM
 
     root = args.model if os.path.isdir(args.model) else snapshot_download(args.model, revision=args.revision)
-    pipe = Flux2KleinPipeline.from_pretrained(root, torch_dtype=torch.float32)
-    export(pipe, args.out, os.path.join(root, "tokenizer"))
+    torch.set_grad_enabled(False)
+    with open(os.path.join(root, "model_index.json"), encoding="utf-8") as f:
+        is_distilled = json.load(f).get("is_distilled", False)
+
+    text_encoder = Qwen3ForCausalLM.from_pretrained(root, subfolder="text_encoder", torch_dtype=torch.bfloat16).eval()
+    # Drop the layers the export leaves out before the float32 copy.
+    text_encoder.model.layers = text_encoder.model.layers[: max(DEFAULT_OUT_LAYERS) + 1]
+    text_encoder.lm_head = None
+    export_text_encoder(text_encoder.float(), args.out)
+    del text_encoder
+    gc.collect()
+
+    transformer = Flux2Transformer2DModel.from_pretrained(root, subfolder="transformer", torch_dtype=torch.bfloat16).eval()
+    channels = transformer.config.in_channels
+    export_transformer(transformer.float(), args.out)
+    del transformer
+    gc.collect()
+
+    vae = AutoencoderKLFlux2.from_pretrained(root, subfolder="vae", torch_dtype=torch.float32).eval()
+    export_vae_decoder(vae, args.out, channels)
+    scheduler = FlowMatchEulerDiscreteScheduler.from_pretrained(root, subfolder="scheduler")
+    export_pipeline_files(args.out, is_distilled, scheduler.config, os.path.join(root, "tokenizer"))
 
 
 if __name__ == "__main__":

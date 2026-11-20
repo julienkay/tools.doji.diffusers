@@ -70,12 +70,14 @@ Some things that might be worked on next are:
   - [x] SDXL
   - [x] SD-Turbo
   - [x] SDXL-Turbo
+  - [x] FLUX.2 [klein] (txt2img)
   - [ ] LoRA models
 - [ ] more scheduler implementations
   - [x] PNDM
   - [x] DDIM
   - [x] EulerDiscrete
   - [x] EulerAncestralDiscrete
+  - [x] FlowMatchEulerDiscrete
   - [ ] LCM
   - [ ] DDPM
   - [ ] KDPM2Discrete

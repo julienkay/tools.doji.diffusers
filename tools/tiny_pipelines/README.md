@@ -9,6 +9,10 @@ diffusers fast test (diffusers 0.43.0), exported to ONNX:
 | `sd`   | `tests/pipelines/stable_diffusion/test_stable_diffusion.py`          | `julienkay/tiny-stable-diffusion-1-pipe-onnx`  |
 | `sd2`  | `tests/pipelines/stable_diffusion_2/test_stable_diffusion.py`        | `julienkay/tiny-stable-diffusion-2-pipe-onnx`  |
 | `sdxl` | `tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py`    | `julienkay/tiny-stable-diffusion-xl-pipe-onnx` |
+| `flux2` | `tests/pipelines/flux2/test_pipeline_flux2_klein.py`                | `julienkay/tiny-flux2-klein-pipe-onnx`         |
+
+optimum cannot export FLUX.2, so `export-flux2` exports it with `tools/flux2/flux2_onnx.py` (torch.onnx and
+onnxscript), in the `.venv` environment. Its tokenizer is the real one of `black-forest-labs/FLUX.2-klein-4B`.
 
 The C# pipelines follow the diffusers release in `requirements.txt`. To move to a newer release, update
 the pins, the dummy components and the expected slices in the script, then run all steps again.
@@ -30,12 +34,13 @@ python -m venv .venv-export
 ```powershell
 .venv/Scripts/python make_tiny_pipelines.py save <work>/torch
 .venv-export/Scripts/python make_tiny_pipelines.py export <work>/torch <work>/onnx
+.venv/Scripts/python make_tiny_pipelines.py export-flux2 <work>/onnx
 .venv/Scripts/python make_tiny_pipelines.py references --onnx-root <work>/onnx
 .venv/Scripts/python make_tiny_pipelines.py upload <work>/onnx
 ```
 
 1. `save` builds the dummy pipelines in torch and saves them in a layout that transformers 4 can read.
-2. `export` exports them to ONNX with optimum.
+2. `export` exports them to ONNX with optimum, and `export-flux2` exports `flux2`.
 3. `references --onnx-root` checks that each ONNX model computes what its torch model computes, and that the
    diffusers pipeline gives the official expected slice. It writes the reference data.
 4. `upload` uploads the exports and prints the commit of each repository. Put these commits in `PIPELINES`
