@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- The imported "Basic Stable Diffusion Sample" did not compile: its runtime assembly definition was outside the sample folder, so the import left it out.
 - `StableDiffusionXLImg2ImgPipeline` uses the negative aesthetic score for the negative added time ids. Before, it ignored the negative time ids.
 - `EncodePrompt` takes the batch size from its prompt, or from the given prompt embeddings, as diffusers' `encode_prompt` does. Before, it used the batch size of the last `Generate` call, so a call on its own (for example from `StreamDiffusion`) could use the wrong one.
 - The SDXL pipelines follow `encode_prompt` of diffusers 0.43. They no longer replace given pooled prompt embeddings, no longer fail without classifier-free guidance (`guidanceScale` of 1 or less), and keep a copy of the negative prompt embeddings. Before, the next flush freed the tensor that the text encoder still owned.
