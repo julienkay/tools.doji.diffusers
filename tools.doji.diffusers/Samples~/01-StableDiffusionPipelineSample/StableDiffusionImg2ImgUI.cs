@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Doji.AI.Diffusers.Samples {
+namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
 
     public class StableDiffusionImg2ImgUI : MonoBehaviour {
 

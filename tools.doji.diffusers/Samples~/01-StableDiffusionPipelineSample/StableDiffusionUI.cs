@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 
-namespace Doji.AI.Diffusers.Samples {
+namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
 
     public class StableDiffusionUI : MonoBehaviour {
 

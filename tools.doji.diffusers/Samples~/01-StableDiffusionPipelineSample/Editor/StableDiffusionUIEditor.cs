@@ -1,6 +1,6 @@
 using UnityEditor;
 
-namespace Doji.AI.Diffusers.Samples.Editor {
+namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
     [CustomEditor(typeof(StableDiffusionUI))]
     public class StableDiffusionUIEditor : UnityEditor.Editor {
         SerializedProperty modelDropdownProp;

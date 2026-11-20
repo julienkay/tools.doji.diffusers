@@ -1,13 +1,13 @@
 {
-    "name": "Doji.Diffusers.Samples.Editor",
-    "rootNamespace": "",
+    "name": "Doji.Diffusers.Samples.StreamDiffusionDemo",
+    "rootNamespace": "Doji.AI.Diffusers.Samples.StreamDiffusionDemo",
     "references": [
+        "GUID:63a57c8b658089e49a173b0f0c4870a7",
         "GUID:c699e6efead55c6409492ab97b7bcb54",
-        "GUID:e18b3b8f948993d4cb3efc72aa2aa739"
+        "GUID:6055be8ebefd69e48b49212b09b47b2f",
+        "GUID:33634f0321224cbab008d083a50cd823"
     ],
-    "includePlatforms": [
-        "Editor"
-    ],
+    "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,

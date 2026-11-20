@@ -3,7 +3,7 @@ using Unity.InferenceEngine;
 using UnityEngine;
 using static UnityEngine.Networking.UnityWebRequest;
 
-namespace Doji.AI.Diffusers.Samples {
+namespace Doji.AI.Diffusers.Samples.StreamDiffusionDemo {
 
     public class StreamDiffusionSample : MonoBehaviour {
 
