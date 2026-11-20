@@ -144,5 +144,31 @@ namespace Doji.AI.Diffusers {
 
         [JsonProperty("original_inference_steps")]
         public int? OriginalInferenceSteps { get; set; }
+
+        /* Flow matching */
+
+        [JsonProperty("shift")]
+        public float? Shift { get; set; }
+
+        [JsonProperty("use_dynamic_shifting")]
+        public bool? UseDynamicShifting { get; set; }
+
+        [JsonProperty("time_shift_type")]
+        public string TimeShiftType { get; set; }
+
+        [JsonProperty("shift_terminal")]
+        public float? ShiftTerminal { get; set; }
+
+        [JsonProperty("invert_sigmas")]
+        public bool? InvertSigmas { get; set; }
+
+        [JsonProperty("stochastic_sampling")]
+        public bool? StochasticSampling { get; set; }
+
+        [JsonProperty("use_exponential_sigmas")]
+        public bool? UseExponentialSigmas { get; set; }
+
+        [JsonProperty("use_beta_sigmas")]
+        public bool? UseBetaSigmas { get; set; }
     }
 }

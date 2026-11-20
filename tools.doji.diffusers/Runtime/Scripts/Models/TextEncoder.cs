@@ -30,6 +30,17 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// Encodes the token ids with their attention mask, for encoders that take one (Qwen3).
+        /// </summary>
+        public async Task<ModelOutput> ExecuteAsync(Tensor<int> inputIds, Tensor<int> attentionMask, bool sync = false) {
+            SetInput("input_ids", inputIds);
+            SetInput("attention_mask", attentionMask);
+            await RunAsync(sync);
+            _output.GetOutputs(Model, Worker);
+            return _output;
+        }
+
+        /// <summary>
         /// Copies an output of the last run. A negative index counts from the last output.
         /// </summary>
         public Tensor CopyOutput(int index) {

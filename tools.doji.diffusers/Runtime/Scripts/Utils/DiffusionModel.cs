@@ -79,6 +79,11 @@ namespace Doji.AI.Diffusers {
         public const string TokenizerConfig2    = "tokenizer_2/tokenizer_config.json";
         public const string Vocab2              = "tokenizer_2/vocab.json";
 
+        /* FLUX.2 */
+        public const string TokenizerJson       = "tokenizer/tokenizer.json";
+        public const string Transformer         = "transformer/model.onnx";
+        public const string TransformerConfig   = "transformer/config.json";
+
         public static readonly DiffusionModel SD_1_5 = new DiffusionModel("julienkay/stable-diffusion-v1-5");
         public static readonly DiffusionModel SD_2_1 = new DiffusionModel("julienkay/stable-diffusion-2-1");
         public static readonly DiffusionModel SD_XL_BASE = new DiffusionModel("stabilityai/stable-diffusion-xl-base-1.0");

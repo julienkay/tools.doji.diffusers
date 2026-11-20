@@ -147,6 +147,7 @@ namespace Doji.AI.Diffusers {
                     ? await StableDiffusionXLImg2ImgPipeline.LoadAsync(files, config, backend)
                     : await StableDiffusionXLPipeline.LoadAsync(files, config, backend),
                 "MarigoldPipeline" => await MarigoldDepthPipeline.LoadAsync(files, config, backend),
+                "Flux2KleinPipeline" => await Flux2KleinPipeline.LoadAsync(files, config, backend),
                 _ => throw new NotImplementedException($"Unknown diffusion pipeline in config: {config.ClassName}"),
             };
         }

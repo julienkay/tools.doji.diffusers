@@ -56,6 +56,7 @@ namespace Doji.AI.Diffusers {
             var className = jsonObject["_class_name"].ToString();
             PipelineConfig config = className switch {
                 "StableDiffusionXLPipeline" => new StableDiffusionXLPipelineConfig(),
+                "Flux2KleinPipeline" => new Flux2KleinPipelineConfig(),
                 _ => new PipelineConfig(),
             };
 

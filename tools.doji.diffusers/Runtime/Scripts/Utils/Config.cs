@@ -52,11 +52,13 @@ namespace Doji.AI.Diffusers {
                 return JsonConvert.DeserializeObject<SchedulerConfig>(jo.ToString(), SpecifiedSubclassConversion);
             } else if (configType == "CLIPTextModel") {
                 return JsonConvert.DeserializeObject<TextEncoderConfig>(jo.ToString(), SpecifiedSubclassConversion);
-            } else if (configType == "CLIPTextModelWithProjection") {
+            } else if (configType == "CLIPTextModelWithProjection" || configType == "Qwen3ForCausalLM") {
                 return JsonConvert.DeserializeObject<TextEncoderConfig>(jo.ToString(), SpecifiedSubclassConversion);
             } else if (configType == "UNet2DConditionModel") {
                 return JsonConvert.DeserializeObject<UnetConfig>(jo.ToString(), SpecifiedSubclassConversion);
-            } else if (configType == "AutoencoderKL") {
+            } else if (configType == "Flux2Transformer2DModel") {
+                return JsonConvert.DeserializeObject<Flux2TransformerConfig>(jo.ToString(), SpecifiedSubclassConversion);
+            } else if (configType == "AutoencoderKL" || configType == "AutoencoderKLFlux2") {
                 return JsonConvert.DeserializeObject<VaeConfig>(jo.ToString(), SpecifiedSubclassConversion);
             } else {
                 throw new Exception($"Unknown class type in config: {configType}");

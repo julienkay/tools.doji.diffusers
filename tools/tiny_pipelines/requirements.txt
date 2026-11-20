@@ -1,4 +1,4 @@
-# Reference environment (.venv): save, upload, references.
+# Reference environment (.venv): save, export-flux2, upload, references.
 # The C# pipelines follow this diffusers release.
 --extra-index-url https://download.pytorch.org/whl/cpu
 diffusers==0.43.0
@@ -8,4 +8,6 @@ torch==2.15.0
 accelerate==1.16.0
 safetensors==0.8.0
 onnxruntime==1.32.0
+onnx==1.23.2
+onnxscript==0.7.2
 numpy==2.5.5

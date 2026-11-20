@@ -1,0 +1,181 @@
+using NUnit.Framework;
+using System.Collections.Generic;
+using System.Linq;
+using Unity.InferenceEngine;
+
+namespace Doji.AI.Diffusers.Editor.Tests {
+
+    /// <summary>
+    /// The tiny FLUX.2 [klein] pipeline against diffusers: the tokenizer, each component against onnxruntime,
+    /// and the whole pipeline with fixed initial latents. The dummy components of diffusers'
+    /// tests/pipelines/flux2/test_pipeline_flux2_klein.py, 32x32, 2 steps, guidance 4.0.
+    /// The reference data comes from tools/tiny_pipelines/make_tiny_pipelines.py.
+    /// </summary>
+    public class TinyFlux2Test {
+
+        private const string Prefix = "tiny_flux2";
+        private const int Size = 32;
+        private const int Steps = 2;
+        private const float GuidanceScale = 4f;
+        private const BackendType Backend = BackendType.GPUCompute;
+        private static readonly TensorShape LatentsShape = new TensorShape(1, 4, 16, 16);
+
+        /// <summary>
+        /// The texts of TOKENIZER_TEXTS in make_tiny_pipelines.py.
+        /// </summary>
+        private static readonly string[] TokenizerTexts = {
+            "A painting of a squirrel eating a burger",
+            "héllo wörld 123 4567  \n\n  x's ¿qué? 日本語 \U0001F642",
+            "<|im_start|>user\nIt's   OK<|im_end|>\n<think>\n\n</think>\n\n",
+            "  leading and trailing spaces  ",
+            "CAPS I'LL WE'VE don't",
+            "tabs\tand\r\nnewlines\n",
+        };
+
+        private Flux2KleinPipeline _pipeline;
+        private readonly List<float[]> _steps = new List<float[]>();
+        private float[] _image;
+        private TensorShape _imageShape;
+
+        [OneTimeSetUp]
+        public void Generate() {
+            _pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
+            using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+            Tensor<float> image = _pipeline.Generate(new Parameters() {
+                Prompt = TinyModels.Prompt,
+                Width = Size,
+                Height = Size,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                Latents = latents,
+                Callback = (step, timestep, stepLatents) => _steps.Add(stepLatents.DownloadToArray()),
+            });
+            _image = image.DownloadToArray();
+            _imageShape = image.shape;
+        }
+
+        [OneTimeTearDown]
+        public void TearDown() {
+            _pipeline?.Dispose();
+        }
+
+        private static int[] Ints(string name) => TestUtils.LoadFromFile(name).Select(v => (int)v).ToArray();
+
+        [Test]
+        public void Tokenizer_MatchesTransformers([NUnit.Framework.Range(0, 5)] int text) {
+            CollectionAssert.AreEqual(Ints($"qwen2_tokenizer_{text}"), _pipeline.Tokenizer.Encode(TokenizerTexts[text]));
+        }
+
+        [Test]
+        public void Tokenizer_PadsTheChatPromptLikeThePipeline() {
+            string chat = $"<|im_start|>user\n{TinyModels.Prompt}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
+            var (ids, mask) = _pipeline.Tokenizer.Encode(chat, Flux2KleinPipeline.MaxSequenceLength);
+            CollectionAssert.AreEqual(Ints($"{Prefix}_prompt_input_ids"), ids);
+            CollectionAssert.AreEqual(Ints($"{Prefix}_prompt_attention_mask"), mask);
+        }
+
+        [Test]
+        public void TextEncoder_MatchesOnnxRuntime() {
+            int length = Flux2KleinPipeline.MaxSequenceLength;
+            using var ids = new Tensor<int>(new TensorShape(1, length), Ints($"{Prefix}_prompt_input_ids"));
+            using var mask = new Tensor<int>(new TensorShape(1, length), Ints($"{Prefix}_prompt_attention_mask"));
+            var output = SyncTask.Run(_pipeline.TextEncoder.ExecuteAsync(ids, mask, sync: true))[0] as Tensor<float>;
+            TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_prompt_embeds"), output.DownloadToArray(), 1e-4f, "prompt embeddings");
+        }
+
+        [Test]
+        public void Transformer_MatchesOnnxRuntime() {
+            float[] latents = TestUtils.LoadFromFile($"{Prefix}_latents");
+            int channels = LatentsShape[1], grid = LatentsShape[2], tokens = grid * grid;
+            float[] packed = new float[latents.Length];
+            int[] imgIds = new int[tokens * 4];
+            for (int n = 0; n < tokens; n++) {
+                for (int c = 0; c < channels; c++) {
+                    packed[n * channels + c] = latents[c * tokens + n];
+                }
+                imgIds[n * 4 + 1] = n / grid;
+                imgIds[n * 4 + 2] = n % grid;
+            }
+            int length = Flux2KleinPipeline.MaxSequenceLength;
+            int[] txtIds = new int[length * 4];
+            for (int l = 0; l < length; l++) {
+                txtIds[l * 4 + 3] = l;
+            }
+            float[] embeds = TestUtils.LoadFromFile($"{Prefix}_prompt_embeds");
+            using var hiddenStates = new Tensor<float>(new TensorShape(1, tokens, channels), packed);
+            using var promptEmbeds = new Tensor<float>(new TensorShape(1, length, embeds.Length / length), embeds);
+            using var timestep = new Tensor<float>(new TensorShape(1), TestUtils.LoadFromFile($"{Prefix}_transformer_timestep"));
+            using var img = new Tensor<int>(new TensorShape(1, tokens, 4), imgIds);
+            using var txt = new Tensor<int>(new TensorShape(1, length, 4), txtIds);
+            Tensor<float> output = SyncTask.Run(_pipeline.Transformer.ExecuteAsync(hiddenStates, promptEmbeds, timestep, img, txt, sync: true));
+            TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_transformer_output"), output.DownloadToArray(), 1e-4f, "transformer output");
+        }
+
+        [Test]
+        public void VaeDecoder_MatchesOnnxRuntime() {
+            using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+            Tensor<float> output = _pipeline.VaeDecoder.Execute(latents);
+            TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_vae_decoder_output"), output.DownloadToArray(), 1e-4f, "decoded image");
+        }
+
+        [Test]
+        public void Schedule_MatchesDiffusers() {
+            CollectionAssert.AreEqual(TestUtils.LoadFromFile($"{Prefix}_timesteps"), _pipeline.Scheduler.Timesteps, new FloatArrayComparer(1e-3f));
+            var scheduler = (FlowMatchEulerDiscreteScheduler)_pipeline.Scheduler;
+            CollectionAssert.AreEqual(TestUtils.LoadFromFile($"{Prefix}_sigmas"), scheduler.Sigmas, new FloatArrayComparer(1e-6f));
+        }
+
+        [Test]
+        public void Latents_MatchDiffusersAfterEachStep() {
+            Assert.That(_steps.Count, Is.EqualTo(Steps));
+            for (int i = 0; i < Steps; i++) {
+                TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_step_{i}"), _steps[i], 1e-3f, $"latents after step {i}");
+            }
+        }
+
+        [Test]
+        public void Image_MatchesDiffusers() {
+            int channels = _imageShape[1], height = _imageShape[2], width = _imageShape[3];
+            var slice = new float[9];
+            for (int y = 0; y < 3; y++) {
+                for (int x = 0; x < 3; x++) {
+                    slice[y * 3 + x] = _image[((channels - 1) * height + height - 3 + y) * width + width - 3 + x];
+                }
+            }
+            TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_image_slice"), slice, 1e-3f, "image slice");
+        }
+    }
+
+    /// <summary>
+    /// <see cref="FlowMatchEulerDiscreteScheduler"/> with the scheduler config of FLUX.2-klein-4B, which shifts
+    /// the schedule by the resolution: the sigmas of diffusers for each image size and step count.
+    /// </summary>
+    public class FlowMatchEulerDiscreteSchedulerTest {
+
+        private static SchedulerConfig KleinConfig => new SchedulerConfig() {
+            NumTrainTimesteps = 1000,
+            Shift = 3.0f,
+            UseDynamicShifting = true,
+            TimeShiftType = "exponential",
+        };
+
+        [TestCase(1024, 4)]
+        [TestCase(4096, 4)]
+        [TestCase(4096, 28)]
+        [TestCase(5000, 50)]
+        public void Sigmas_MatchDiffusers(int imageSeqLen, int steps) {
+            float mu = Flux2KleinPipeline.ComputeEmpiricalMu(imageSeqLen, steps);
+            Assert.That(mu, Is.EqualTo(TestUtils.LoadFromFile($"flux2_klein_mu_{imageSeqLen}_{steps}")[0]).Within(1e-5f), "mu");
+
+            using var scheduler = new FlowMatchEulerDiscreteScheduler(KleinConfig, BackendType.CPU);
+            scheduler.SetTimesteps(ArrayUtils.Linspace(1f, 1f / steps, steps), mu);
+            CollectionAssert.AreEqual(TestUtils.LoadFromFile($"flux2_klein_sigmas_{imageSeqLen}_{steps}"), scheduler.Sigmas, new FloatArrayComparer(1e-6f));
+        }
+
+        [Test]
+        public void SetTimesteps_NeedsMuWithDynamicShifting() {
+            using var scheduler = new FlowMatchEulerDiscreteScheduler(KleinConfig, BackendType.CPU);
+            Assert.Throws<System.ArgumentException>(() => scheduler.SetTimesteps(4));
+        }
+    }
+}

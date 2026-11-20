@@ -24,6 +24,12 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public static readonly DiffusionModel SDXL = "julienkay/tiny-stable-diffusion-xl-pipe-onnx";
 
         /// <summary>
+        /// FLUX.2 [klein]: the dummy components of diffusers' tests/pipelines/flux2/test_pipeline_flux2_klein.py,
+        /// with the tokenizer of black-forest-labs/FLUX.2-klein-4B.
+        /// </summary>
+        public static readonly DiffusionModel Flux2Klein = "julienkay/tiny-flux2-klein-pipe-onnx";
+
+        /// <summary>
         /// The prompt of the official diffusers tests.
         /// </summary>
         public const string Prompt = "A painting of a squirrel eating a burger";

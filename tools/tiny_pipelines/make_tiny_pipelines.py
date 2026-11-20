@@ -8,6 +8,11 @@ pipelines. Each pipeline is made of the dummy components of an official diffuser
   sd    tests/pipelines/stable_diffusion/test_stable_diffusion.py        julienkay/tiny-stable-diffusion-1-pipe-onnx
   sd2   tests/pipelines/stable_diffusion_2/test_stable_diffusion.py      julienkay/tiny-stable-diffusion-2-pipe-onnx
   sdxl  tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py  julienkay/tiny-stable-diffusion-xl-pipe-onnx
+  flux2 tests/pipelines/flux2/test_pipeline_flux2_klein.py             julienkay/tiny-flux2-klein-pipe-onnx
+
+optimum cannot export Flux2, so tools/flux2/flux2_onnx.py exports it with torch.onnx, in the reference environment.
+Its tokenizer is the Qwen3 tokenizer of FLUX.2-klein-4B instead of the test's tiny Qwen2-VL tokenizer: that one
+pads left and adds a system prompt, so the Unity tokenizer would not be tested on the files of the real model.
 
 Two kinds of reference data are written to Tests/Editor/Resources:
   * pipeline references come from the diffusers pipeline in torch (latents after each step, image slice,
@@ -23,6 +28,7 @@ script runs in two environments (see README.md):
 Usage:
   .venv/Scripts/python make_tiny_pipelines.py save <torch_root>
   .venv-export/Scripts/python make_tiny_pipelines.py export <torch_root> <onnx_root>
+  .venv/Scripts/python make_tiny_pipelines.py export-flux2 <onnx_root>
   .venv/Scripts/python make_tiny_pipelines.py upload <onnx_root>
   .venv/Scripts/python make_tiny_pipelines.py references [--onnx-root <onnx_root>]
 """
@@ -57,6 +63,22 @@ PIPELINES = {
         test="tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py, test_stable_diffusion_xl_euler",
         guidance=5.0, expected=[0.5556, 0.5318, 0.4649, 0.4321, 0.4824, 0.4624, 0.5183, 0.4981, 0.4692]),
 }
+
+# The Flux2 Klein pipeline: the test's dummy components, with the tokenizer of the real model.
+FLUX2 = dict(
+    repo="julienkay/tiny-flux2-klein-pipe-onnx", revision=None,
+    test="tests/pipelines/flux2/test_pipeline_flux2_klein.py",
+    guidance=4.0, size=32, out_layers=(1,))
+KLEIN = ("black-forest-labs/FLUX.2-klein-4B", "e7b7dc27f91deacad38e78976d1f2b499d76a294")
+# Texts for the tokenizer test: the cases of byte-level BPE that are easy to get wrong.
+TOKENIZER_TEXTS = [
+    "A painting of a squirrel eating a burger",
+    "h\u00e9llo w\u00f6rld 123 4567  \n\n  x's \u00bfqu\u00e9? \u65e5\u672c\u8a9e \U0001F642",
+    "<|im_start|>user\nIt's   OK<|im_end|>\n<think>\n\n</think>\n\n",
+    "  leading and trailing spaces  ",
+    "CAPS I'LL WE'VE don't",
+    "tabs\tand\r\nnewlines\n",
+]
 
 STEPS = 2
 # img2img: diffusers' default strength, and the step count of the img2img fast tests.
@@ -180,7 +202,35 @@ def build_sdxl():
         text_encoder_2=text_encoder_2, tokenizer_2=tokenizer_2, image_encoder=None, feature_extractor=None)
 
 
-BUILDERS = {"sd": build_sd, "sd2": build_sd2, "sdxl": build_sdxl}
+def klein_tokenizer_dir():
+    from huggingface_hub import snapshot_download
+    return os.path.join(snapshot_download(KLEIN[0], revision=KLEIN[1], allow_patterns=["tokenizer/*"]), "tokenizer")
+
+
+def build_flux2():
+    import torch
+    from diffusers import AutoencoderKLFlux2, FlowMatchEulerDiscreteScheduler, Flux2KleinPipeline, Flux2Transformer2DModel
+    from transformers import Qwen2TokenizerFast, Qwen3Config, Qwen3ForCausalLM
+
+    torch.manual_seed(0)
+    transformer = Flux2Transformer2DModel(
+        patch_size=1, in_channels=4, num_layers=1, num_single_layers=1, attention_head_dim=16, num_attention_heads=2,
+        joint_attention_dim=16, timestep_guidance_channels=256, axes_dims_rope=[4, 4, 4, 4], guidance_embeds=False)
+    config = Qwen3Config(
+        intermediate_size=16, hidden_size=16, num_hidden_layers=2, num_attention_heads=2, num_key_value_heads=2,
+        vocab_size=151936, max_position_embeddings=512)
+    torch.manual_seed(0)
+    text_encoder = Qwen3ForCausalLM(config)
+    tokenizer = Qwen2TokenizerFast.from_pretrained(klein_tokenizer_dir())
+    torch.manual_seed(0)
+    vae = AutoencoderKLFlux2(
+        sample_size=32, in_channels=3, out_channels=3, down_block_types=("DownEncoderBlock2D",), up_block_types=("UpDecoderBlock2D",),
+        block_out_channels=(4,), layers_per_block=1, latent_channels=1, norm_num_groups=1, use_quant_conv=False, use_post_quant_conv=False)
+    return Flux2KleinPipeline(
+        scheduler=FlowMatchEulerDiscreteScheduler(), vae=vae, text_encoder=text_encoder, tokenizer=tokenizer, transformer=transformer)
+
+
+BUILDERS = {"sd": build_sd, "sd2": build_sd2, "sdxl": build_sdxl, "flux2": build_flux2}
 
 
 def build(name):
@@ -219,6 +269,7 @@ TITLES = {
     "sd": ("Tiny random Stable Diffusion 1 pipeline", "stable-diffusion"),
     "sd2": ("Tiny random Stable Diffusion 2 pipeline", "stable-diffusion"),
     "sdxl": ("Tiny random Stable Diffusion XL pipeline", "stable-diffusion-xl"),
+    "flux2": ("Tiny random FLUX.2 Klein pipeline", "flux2"),
 }
 
 
@@ -283,11 +334,29 @@ def export(torch_root, onnx_root):
         print(f"exported {name} to {out}")
 
 
+def flux2_onnx():
+    sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "flux2")))
+    import flux2_onnx
+    return flux2_onnx
+
+
+def export_flux2(onnx_root):
+    out = os.path.join(onnx_root, "flux2")
+    flux2_onnx().export(build("flux2"), out, klein_tokenizer_dir(), FLUX2["out_layers"])
+    title, tag = TITLES["flux2"]
+    readme = README.format(title=title, tag=tag, version=DIFFUSERS_VERSION, test_file=FLUX2["test"]).replace(
+        "exported to ONNX with optimum", "exported to ONNX with `tools/flux2/flux2_onnx.py`, with the tokenizer of\n"
+        f"[{KLEIN[0]}](https://huggingface.co/{KLEIN[0]})")
+    with open(os.path.join(out, "README.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(readme)
+    print(f"exported flux2 to {out}")
+
+
 def upload(onnx_root):
     from huggingface_hub import HfApi
 
     api = HfApi()
-    for name, info in PIPELINES.items():
+    for name, info in (PIPELINES | {"flux2": FLUX2}).items():
         api.create_repo(info["repo"], exist_ok=True)
         commit = api.upload_folder(
             repo_id=info["repo"], folder_path=os.path.join(onnx_root, name),
@@ -435,6 +504,84 @@ def references_sdxl(root):
     save_values("tiny_sdxl_init_noise_sigma", [pipe.scheduler.init_noise_sigma])
 
 
+def references_flux2(root):
+    import torch
+    from diffusers import FlowMatchEulerDiscreteScheduler
+    from diffusers.pipelines.flux2.pipeline_flux2_klein import compute_empirical_mu
+
+    print("flux2")
+    pipe = build("flux2")
+    prefix = "tiny_flux2"
+    size, layers, guidance = FLUX2["size"], FLUX2["out_layers"], FLUX2["guidance"]
+
+    # The tokenizer on texts that are easy to get wrong, and on the chat prompts of the pipeline.
+    for i, text in enumerate(TOKENIZER_TEXTS):
+        save_values(f"qwen2_tokenizer_{i}", pipe.tokenizer(text).input_ids)
+    tokens = {}
+    for name, text in [("prompt", PROMPT), ("negative", "")]:
+        chat = pipe.tokenizer.apply_chat_template(
+            [{"role": "user", "content": text}], tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        tokens[name] = pipe.tokenizer(chat, padding="max_length", truncation=True, max_length=512, return_tensors="np")
+        save_values(f"{prefix}_{name}_input_ids", tokens[name].input_ids)
+        save_values(f"{prefix}_{name}_attention_mask", tokens[name].attention_mask)
+
+    channels = pipe.transformer.config.in_channels
+    grid = size // (pipe.vae_scale_factor * 2)
+    latents = torch.randn((1, channels, grid, grid), generator=torch.Generator("cpu").manual_seed(0))
+    save_values(f"{prefix}_latents", latents)
+
+    steps = []
+
+    def on_step_end(p, i, t, kwargs):
+        steps.append(kwargs["latents"].numpy().copy())
+        return kwargs
+
+    image = pipe(prompt=PROMPT, height=size, width=size, latents=latents, num_inference_steps=STEPS, guidance_scale=guidance,
+                 output_type="pt", text_encoder_out_layers=layers, callback_on_step_end=on_step_end).images
+    for i, step in enumerate(steps):
+        save_values(f"{prefix}_step_{i}", step)
+    save_values(f"{prefix}_image_slice", image_slice(image))
+    print(f"  flux2: slice {np.round(image_slice(image), 5).tolist()}")
+
+    # The text encoder.
+    prompt_embeds = pipe._get_qwen3_prompt_embeds(pipe.text_encoder, pipe.tokenizer, PROMPT, hidden_states_layers=layers)
+    save_values(f"{prefix}_prompt_embeds", prompt_embeds)
+    te = ort_session(os.path.join(root, "text_encoder", "model.onnx"))
+    feed = {"input_ids": tokens["prompt"].input_ids, "attention_mask": tokens["prompt"].attention_mask}
+    check_export("text encoder", te.run(None, ort_feed(te, feed))[0], prompt_embeds)
+
+    # The schedule: the sigmas the pipeline passes and the scheduler's shift, here and for the real model.
+    pipe.scheduler.set_timesteps(sigmas=np.linspace(1.0, 1 / STEPS, STEPS), mu=compute_empirical_mu(grid * grid, STEPS))
+    save_values(f"{prefix}_timesteps", pipe.scheduler.timesteps)
+    save_values(f"{prefix}_sigmas", pipe.scheduler.sigmas)
+    with open(os.path.join(HERE, "flux2_klein_scheduler_config.json"), encoding="utf-8") as f:
+        klein = FlowMatchEulerDiscreteScheduler.from_config(json.load(f))
+    for seq_len, num_steps in [(1024, 4), (4096, 4), (4096, 28), (5000, 50)]:
+        mu = compute_empirical_mu(seq_len, num_steps)
+        klein.set_timesteps(sigmas=np.linspace(1.0, 1 / num_steps, num_steps), mu=mu)
+        save_values(f"flux2_klein_mu_{seq_len}_{num_steps}", [mu])
+        save_values(f"flux2_klein_sigmas_{seq_len}_{num_steps}", klein.sigmas)
+
+    # The transformer and the VAE decoder on the inputs of the first step.
+    packed = pipe._pack_latents(latents)
+    img_ids = pipe._prepare_latent_ids(latents)
+    txt_ids = pipe._prepare_text_ids(prompt_embeds)
+    timestep = torch.tensor([float(pipe.scheduler.sigmas[0])])
+    transformer = ort_session(os.path.join(root, "transformer", "model.onnx"))
+    out = transformer.run(None, ort_feed(transformer, {
+        "hidden_states": packed, "encoder_hidden_states": prompt_embeds, "timestep": timestep, "img_ids": img_ids, "txt_ids": txt_ids}))[0]
+    check_export("transformer", out, pipe.transformer(
+        hidden_states=packed, encoder_hidden_states=prompt_embeds, timestep=timestep, img_ids=img_ids, txt_ids=txt_ids,
+        guidance=None, return_dict=False)[0])
+    save_values(f"{prefix}_transformer_timestep", timestep)
+    save_values(f"{prefix}_transformer_output", out)
+
+    decoder = ort_session(os.path.join(root, "vae_decoder", "model.onnx"))
+    decoded = decoder.run(None, ort_feed(decoder, {"latent_sample": latents}))[0]
+    check_export("vae decoder", decoded, flux2_onnx().VaeDecoder(pipe.vae)(latents))
+    save_values(f"{prefix}_vae_decoder_output", decoded)
+
+
 def references(onnx_root):
     import torch
     from huggingface_hub import snapshot_download
@@ -449,6 +596,8 @@ def references(onnx_root):
     references_sd("sd", root_of("sd"))
     references_sd("sd2", root_of("sd2"))
     references_sdxl(root_of("sdxl"))
+    references_flux2(os.path.join(onnx_root, "flux2") if onnx_root
+                     else snapshot_download(FLUX2["repo"], revision=FLUX2["revision"]))
 
 
 def main():
@@ -459,6 +608,8 @@ def main():
     e = sub.add_parser("export")
     e.add_argument("torch_root")
     e.add_argument("onnx_root")
+    f = sub.add_parser("export-flux2")
+    f.add_argument("onnx_root")
     u = sub.add_parser("upload")
     u.add_argument("onnx_root")
     r = sub.add_parser("references")
@@ -469,6 +620,8 @@ def main():
         save(args.torch_root)
     elif args.command == "export":
         export(args.torch_root, args.onnx_root)
+    elif args.command == "export-flux2":
+        export_flux2(args.onnx_root)
     elif args.command == "upload":
         upload(args.onnx_root)
     else:
