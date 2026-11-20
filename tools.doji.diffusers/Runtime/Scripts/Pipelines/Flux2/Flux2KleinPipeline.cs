@@ -125,7 +125,9 @@ namespace Doji.AI.Diffusers {
             Tensor<float> unpacked = _ops.Reshape(_ops.Transpose(packed, new[] { 0, 2, 1 }), shape);
             _ops.ExecuteCommandBufferAndClear();
             Tensor<float> image = await VaeDecoder.ExecuteAsync(unpacked, sync);
-            return _ops.Clip(ImageProcessor.PostProcess(image), 0f, 1f);
+            image = _ops.Clip(ImageProcessor.PostProcess(image), 0f, 1f);
+            _ops.ExecuteCommandBufferAndClear();
+            return image;
         }
 
         /// <summary>

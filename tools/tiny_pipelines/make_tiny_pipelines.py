@@ -66,7 +66,7 @@ PIPELINES = {
 
 # The Flux2 Klein pipeline: the test's dummy components, with the tokenizer of the real model.
 FLUX2 = dict(
-    repo="julienkay/tiny-flux2-klein-pipe-onnx", revision=None,
+    repo="julienkay/tiny-flux2-klein-pipe-onnx", revision="a83700183acb118c011ad867901ae3a014c6fd24",
     test="tests/pipelines/flux2/test_pipeline_flux2_klein.py",
     guidance=4.0, size=32, out_layers=(1,))
 KLEIN = ("black-forest-labs/FLUX.2-klein-4B", "e7b7dc27f91deacad38e78976d1f2b499d76a294")
@@ -360,7 +360,7 @@ def upload(onnx_root):
         api.create_repo(info["repo"], exist_ok=True)
         commit = api.upload_folder(
             repo_id=info["repo"], folder_path=os.path.join(onnx_root, name),
-            commit_message=f"Dummy components of the diffusers {DIFFUSERS_VERSION} fast test, exported with optimum")
+            commit_message=f"Dummy components of the diffusers {DIFFUSERS_VERSION} fast test, exported to ONNX")
         print(f"{name}: {info['repo']} @ {commit.oid}")
 
 
