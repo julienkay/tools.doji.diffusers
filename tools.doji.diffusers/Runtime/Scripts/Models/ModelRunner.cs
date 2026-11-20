@@ -54,16 +54,6 @@ namespace Doji.AI.Diffusers {
             SetInput(Model.inputs[index].name, input);
         }
 
-        /// <summary>
-        /// Waits for a task that <see cref="RunAsync(bool)"/> ran synchronously.
-        /// </summary>
-        protected static T Complete<T>(Task<T> task) {
-            if (!task.IsCompleted) {
-                throw new InvalidOperationException("A synchronous run had to wait.");
-            }
-            return task.GetAwaiter().GetResult();
-        }
-
         public virtual void Dispose() {
             Worker.Dispose();
         }

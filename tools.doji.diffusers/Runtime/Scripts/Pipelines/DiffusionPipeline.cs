@@ -220,7 +220,7 @@ namespace Doji.AI.Diffusers {
         /// <param name="parameters">the parameters used to generate the image</param>
         /// <returns>the resulting image tensor</returns>
         public Tensor<float> Generate(Parameters parameters) {
-            return RunSync(GenerateAsync(parameters, sync: true));
+            return SyncTask.Run(GenerateAsync(parameters, sync: true));
         }
 
         /// <summary>
@@ -234,16 +234,6 @@ namespace Doji.AI.Diffusers {
         /// Runs the pipeline. With <paramref name="sync"/>, the returned task is complete when this method returns.
         /// </summary>
         protected abstract Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync);
-
-        /// <summary>
-        /// Gets the result of a task that ran synchronously.
-        /// </summary>
-        protected static T RunSync<T>(Task<T> task) {
-            if (!task.IsCompleted) {
-                throw new InvalidOperationException("A synchronous run had to wait.");
-            }
-            return task.GetAwaiter().GetResult();
-        }
 
         // TODO: this should be moved to ITxt2Img pipeline, because these defaults only
         // make sense for that (e.g. no image parameters). Maybe 'FromPretrained' should
@@ -482,7 +472,7 @@ namespace Doji.AI.Diffusers {
             Tensor<float> pooledPromptEmbeds = null,
             Tensor<float> negativePooledPromptEmbeds = null)
         {
-            return RunSync(EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt,
+            return SyncTask.Run(EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt,
                 promptEmbeds, negativePromptEmbeds, pooledPromptEmbeds, negativePooledPromptEmbeds, sync: true));
         }
 

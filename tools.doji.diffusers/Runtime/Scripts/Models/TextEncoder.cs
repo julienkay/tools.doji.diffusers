@@ -19,7 +19,7 @@ namespace Doji.AI.Diffusers {
         /// Use <see cref="CopyOutput(int)"/> to keep one.
         /// </summary>
         public ModelOutput Execute(Tensor<int> inputIds) {
-            return Complete(ExecuteAsync(inputIds, sync: true));
+            return SyncTask.Run(ExecuteAsync(inputIds, sync: true));
         }
 
         public async Task<ModelOutput> ExecuteAsync(Tensor<int> inputIds, bool sync = false) {
@@ -43,7 +43,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads a text encoder of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<TextEncoder> FromPretrainedAsync(PretrainedFiles files, string modelPath, string configPath, BackendType backend) {
+        internal static Task<TextEncoder> FromPretrainedAsync(ModelRepository files, string modelPath, string configPath, BackendType backend) {
             return IModel<TextEncoderConfig>.FromPretrainedAsync<TextEncoder>(files, modelPath, configPath, backend);
         }
     }

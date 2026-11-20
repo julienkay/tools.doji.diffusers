@@ -4,17 +4,6 @@ using System;
 
 namespace Doji.AI.Diffusers {
 
-    public partial class StableDiffusionXLPipelineConfig : PipelineConfig {
-        [JsonProperty("force_zeros_for_empty_prompt")]
-        public bool ForceZerosForEmptyPrompt { get; set; }
-
-        [JsonProperty("add_watermarker")]
-        public object AddWatermarker { get; set; }
-
-        [JsonProperty("requires_aesthetics_score")]
-        public virtual bool RequiresAestheticsScore { get; set; }
-    }
-
     /// <summary>
     /// The config for a pipeline (usually "model_index.json")
     /// </summary>

@@ -49,30 +49,30 @@ namespace Doji.AI.Diffusers {
     /// </summary>
     public partial class DiffusionPipeline {
 
-        internal static Task<PipelineConfig> LoadPipelineConfigAsync(PretrainedFiles files) {
+        internal static Task<PipelineConfig> LoadPipelineConfigAsync(ModelRepository files) {
             return files.ReadJsonAsync<PipelineConfig>(DiffusionModel.ModelIndex);
         }
 
-        internal static async Task<ClipTokenizer> LoadTokenizerAsync(PretrainedFiles files, string vocabPath, string mergesPath, string tokenizerConfigPath) {
+        internal static async Task<ClipTokenizer> LoadTokenizerAsync(ModelRepository files, string vocabPath, string mergesPath, string tokenizerConfigPath) {
             var vocab = await files.ReadJsonAsync<Vocab>(vocabPath);
             var merges = await files.ReadTextAsync(mergesPath);
             var tokenizerConfig = await files.ReadJsonAsync<TokenizerConfig>(tokenizerConfigPath);
             return new ClipTokenizer(vocab, merges, tokenizerConfig);
         }
 
-        internal static Task<ClipTokenizer> LoadTokenizerAsync(PretrainedFiles files) {
+        internal static Task<ClipTokenizer> LoadTokenizerAsync(ModelRepository files) {
             return LoadTokenizerAsync(files, DiffusionModel.Vocab, DiffusionModel.Merges, DiffusionModel.TokenizerConfig);
         }
 
-        internal static Task<ClipTokenizer> LoadTokenizer2Async(PretrainedFiles files) {
+        internal static Task<ClipTokenizer> LoadTokenizer2Async(ModelRepository files) {
             return LoadTokenizerAsync(files, DiffusionModel.Vocab2, DiffusionModel.Merges2, DiffusionModel.TokenizerConfig2);
         }
 
-        internal static Task<TextEncoder> LoadTextEncoderAsync(PretrainedFiles files, BackendType backend) {
+        internal static Task<TextEncoder> LoadTextEncoderAsync(ModelRepository files, BackendType backend) {
             return TextEncoder.FromPretrainedAsync(files, DiffusionModel.TextEncoder, DiffusionModel.TextEncoderConfig, backend);
         }
 
-        internal static Task<TextEncoder> LoadTextEncoder2Async(PretrainedFiles files, BackendType backend) {
+        internal static Task<TextEncoder> LoadTextEncoder2Async(ModelRepository files, BackendType backend) {
             return TextEncoder.FromPretrainedAsync(files, DiffusionModel.TextEncoder2, DiffusionModel.TextEncoderConfig2, backend);
         }
 
@@ -80,7 +80,7 @@ namespace Doji.AI.Diffusers {
         /// Loads the text encoder model of a diffusion model without waiting.
         /// </summary>
         internal static Model LoadTextEncoder(DiffusionModel model) {
-            return PretrainedFiles.Complete(PretrainedFiles.Open(model).LoadModelAsync(DiffusionModel.TextEncoder));
+            return SyncTask.Run(ModelRepository.Open(model).LoadModelAsync(DiffusionModel.TextEncoder));
         }
 
         /// <summary>
@@ -104,7 +104,7 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         /// <param name="model">The 'repo id' (for example `julienkay/sd-turbo`) of a pretrained pipeline.</param>
         public static DiffusionPipeline FromPretrained(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
-            return PretrainedFiles.Complete(LoadAsync(model, img2img: false, sync: true, backend, null, default));
+            return SyncTask.Run(LoadAsync(model, img2img: false, sync: true, backend, null, default));
         }
 
         /// <summary>
@@ -125,19 +125,19 @@ namespace Doji.AI.Diffusers {
         /// <see cref="FromPretrained"/> can.
         /// </summary>
         public static DiffusionPipeline FromPretrainedImg2Img(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
-            return PretrainedFiles.Complete(LoadAsync(model, img2img: true, sync: true, backend, null, default));
+            return SyncTask.Run(LoadAsync(model, img2img: true, sync: true, backend, null, default));
         }
 
         private static async Task<DiffusionPipeline> LoadAsync(DiffusionModel model, bool img2img, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            PretrainedFiles files = await OpenAsync(model, sync, progress, cancellationToken);
+            ModelRepository files = await OpenAsync(model, sync, progress, cancellationToken);
             return await LoadAsync(files, img2img, backend);
         }
 
-        private static Task<PretrainedFiles> OpenAsync(DiffusionModel model, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            return sync ? Task.FromResult(PretrainedFiles.Open(model)) : PretrainedFiles.OpenAsync(model, progress, cancellationToken);
+        private static Task<ModelRepository> OpenAsync(DiffusionModel model, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+            return sync ? Task.FromResult(ModelRepository.Open(model)) : ModelRepository.OpenAsync(model, progress, cancellationToken);
         }
 
-        internal static async Task<DiffusionPipeline> LoadAsync(PretrainedFiles files, bool img2img, BackendType backend) {
+        internal static async Task<DiffusionPipeline> LoadAsync(ModelRepository files, bool img2img, BackendType backend) {
             PipelineConfig config = await LoadPipelineConfigAsync(files);
             return config.ClassName switch {
                 "StableDiffusionPipeline" or "OnnxStableDiffusionPipeline" => img2img
@@ -154,8 +154,8 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads one pipeline type through <paramref name="load"/>, in sync or async mode.
         /// </summary>
-        internal static async Task<T> LoadAsAsync<T>(DiffusionModel model, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken, Func<PretrainedFiles, PipelineConfig, BackendType, Task<T>> load) {
-            PretrainedFiles files = await OpenAsync(model, sync, progress, cancellationToken);
+        internal static async Task<T> LoadAsAsync<T>(DiffusionModel model, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken, Func<ModelRepository, PipelineConfig, BackendType, Task<T>> load) {
+            ModelRepository files = await OpenAsync(model, sync, progress, cancellationToken);
             PipelineConfig config = await LoadPipelineConfigAsync(files);
             return await load(files, config, backend);
         }
@@ -164,7 +164,7 @@ namespace Doji.AI.Diffusers {
         /// Loads the VAE encoder of the model of <paramref name="pipe"/> without waiting.
         /// </summary>
         private protected static VaeEncoder LoadVaeEncoder(DiffusionPipeline pipe) {
-            return PretrainedFiles.Complete(VaeEncoder.FromPretrainedAsync(PretrainedFiles.Open(pipe.ModelInfo), pipe._ops.BackendType));
+            return SyncTask.Run(VaeEncoder.FromPretrainedAsync(ModelRepository.Open(pipe.ModelInfo), pipe._ops.BackendType));
         }
 
         /// <summary>
@@ -190,10 +190,10 @@ namespace Doji.AI.Diffusers {
         }
 
         public static new StableDiffusionPipeline FromPretrained(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
-            return PretrainedFiles.Complete(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
         }
 
-        internal static Task<StableDiffusionPipeline> LoadAsync(PretrainedFiles files, PipelineConfig config, BackendType backend) {
+        internal static Task<StableDiffusionPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
             return DisposeOnFailure(async track => {
                 var tokenizer = await LoadTokenizerAsync(files);
                 var scheduler = await Scheduler.FromPretrainedAsync(files, backend); track(scheduler);
@@ -224,10 +224,10 @@ namespace Doji.AI.Diffusers {
         }
 
         public static new StableDiffusionImg2ImgPipeline FromPretrained(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
-            return PretrainedFiles.Complete(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
         }
 
-        internal static Task<StableDiffusionImg2ImgPipeline> LoadAsync(PretrainedFiles files, PipelineConfig config, BackendType backend) {
+        internal static Task<StableDiffusionImg2ImgPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
             return DisposeOnFailure(async track => {
                 var tokenizer = await LoadTokenizerAsync(files);
                 var scheduler = await Scheduler.FromPretrainedAsync(files, backend); track(scheduler);
@@ -261,10 +261,10 @@ namespace Doji.AI.Diffusers {
         }
 
         public static new StableDiffusionXLPipeline FromPretrained(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
-            return PretrainedFiles.Complete(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
         }
 
-        internal static Task<StableDiffusionXLPipeline> LoadAsync(PretrainedFiles files, PipelineConfig config, BackendType backend) {
+        internal static Task<StableDiffusionXLPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
             return DisposeOnFailure(async track => {
                 var tokenizer = await LoadTokenizerAsync(files);
                 var tokenizer2 = await LoadTokenizer2Async(files);
@@ -294,10 +294,10 @@ namespace Doji.AI.Diffusers {
         }
 
         public static new StableDiffusionXLImg2ImgPipeline FromPretrained(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
-            return PretrainedFiles.Complete(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
         }
 
-        internal static Task<StableDiffusionXLImg2ImgPipeline> LoadAsync(PretrainedFiles files, PipelineConfig config, BackendType backend) {
+        internal static Task<StableDiffusionXLImg2ImgPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
             return DisposeOnFailure(async track => {
                 var tokenizer = await LoadTokenizerAsync(files);
                 var tokenizer2 = await LoadTokenizer2Async(files);
@@ -331,10 +331,10 @@ namespace Doji.AI.Diffusers {
         }
 
         public static new MarigoldDepthPipeline FromPretrained(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
-            return PretrainedFiles.Complete(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
         }
 
-        internal static Task<MarigoldDepthPipeline> LoadAsync(PretrainedFiles files, PipelineConfig config, BackendType backend) {
+        internal static Task<MarigoldDepthPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
             return DisposeOnFailure(async track => {
                 var tokenizer = await LoadTokenizerAsync(files);
                 var scheduler = await Scheduler.FromPretrainedAsync(files, backend); track(scheduler);

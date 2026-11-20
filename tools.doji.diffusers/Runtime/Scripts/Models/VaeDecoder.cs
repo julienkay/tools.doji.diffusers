@@ -13,7 +13,7 @@ namespace Doji.AI.Diffusers {
         }
 
         public Tensor<float> Execute(Tensor<float> latentSample) {
-            return Complete(ExecuteAsync(latentSample, sync: true));
+            return SyncTask.Run(ExecuteAsync(latentSample, sync: true));
         }
 
         public async Task<Tensor<float>> ExecuteAsync(Tensor<float> latentSample, bool sync = false) {
@@ -25,7 +25,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads the VAE decoder of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<VaeDecoder> FromPretrainedAsync(PretrainedFiles files, BackendType backend) {
+        internal static Task<VaeDecoder> FromPretrainedAsync(ModelRepository files, BackendType backend) {
             return IModel<VaeConfig>.FromPretrainedAsync<VaeDecoder>(files, DiffusionModel.VaeDecoder, DiffusionModel.VaeDecoderConfig, backend);
         }
     }

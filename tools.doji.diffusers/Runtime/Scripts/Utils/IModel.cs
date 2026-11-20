@@ -20,7 +20,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads a model and its optional config file through AI Model Hub.
         /// </summary>
-        internal static async Task<C> FromPretrainedAsync<C>(PretrainedFiles files, string modelPath, string configPath, BackendType backend) where C : IModel<T> {
+        internal static async Task<C> FromPretrainedAsync<C>(ModelRepository files, string modelPath, string configPath, BackendType backend) where C : IModel<T> {
             Config config = await files.ReadOptionalJsonAsync<Config>(configPath);
             Model model = await files.LoadModelAsync(modelPath);
             return FromConfig<C>(config, model, backend);

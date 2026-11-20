@@ -9,8 +9,8 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         /// </summary>
         [Test]
         public void SchedulerFromPretrained() {
-            var files = PretrainedFiles.Open(TinyModels.SD);
-            using Scheduler scheduler = PretrainedFiles.Complete(Scheduler.FromPretrainedAsync(files, Unity.InferenceEngine.BackendType.CPU));
+            var files = ModelRepository.Open(TinyModels.SD);
+            using Scheduler scheduler = SyncTask.Run(Scheduler.FromPretrainedAsync(files, Unity.InferenceEngine.BackendType.CPU));
             Assert.That(scheduler, Is.Not.Null);
         }
     }

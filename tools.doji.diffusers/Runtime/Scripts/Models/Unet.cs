@@ -30,7 +30,7 @@ namespace Doji.AI.Diffusers {
             Tensor textEmbeds = null,
             Tensor timeIds = null)
         {
-            return Complete(ExecuteAsync(sample, timestep, encoderHiddenStates, textEmbeds, timeIds, sync: true));
+            return SyncTask.Run(ExecuteAsync(sample, timestep, encoderHiddenStates, textEmbeds, timeIds, sync: true));
         }
 
         public async Task<Tensor<float>> ExecuteAsync(
@@ -78,7 +78,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads the Unet of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<Unet> FromPretrainedAsync(PretrainedFiles files, BackendType backend) {
+        internal static Task<Unet> FromPretrainedAsync(ModelRepository files, BackendType backend) {
             return IModel<UnetConfig>.FromPretrainedAsync<Unet>(files, DiffusionModel.Unet, DiffusionModel.UnetConfig, backend);
         }
     }

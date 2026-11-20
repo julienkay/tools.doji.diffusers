@@ -22,7 +22,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         private const BackendType Backend = BackendType.GPUCompute;
 
         private int[] EncodePrompt() {
-            ClipTokenizer tokenizer = PretrainedFiles.Complete(LoadTokenizerAsync(PretrainedFiles.Open(Model)));
+            ClipTokenizer tokenizer = SyncTask.Run(LoadTokenizerAsync(ModelRepository.Open(Model)));
             return tokenizer.Encode(
                 TinyModels.Prompt,
                 padding: Padding.MaxLength,
@@ -53,7 +53,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         [Test]
         public void Unet_MatchesOnnxRuntime() {
             float[] embeds = TestUtils.LoadFromFile($"{Prefix}_prompt_embeds");
-            using Unet unet = PretrainedFiles.Complete(Unet.FromPretrainedAsync(PretrainedFiles.Open(Model), Backend));
+            using Unet unet = SyncTask.Run(Unet.FromPretrainedAsync(ModelRepository.Open(Model), Backend));
             using Tensor<float> latents = Latents();
             using Tensor<float> promptEmbeds = new Tensor<float>(new TensorShape(1, 77, embeds.Length / 77), embeds);
             using Tensor timestep = unet.CreateTimestep(new TensorShape(1), Timestep);
@@ -64,7 +64,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         [Test]
         public void Unet_RejectsADisposedInput() {
             float[] embeds = TestUtils.LoadFromFile($"{Prefix}_prompt_embeds");
-            using Unet unet = PretrainedFiles.Complete(Unet.FromPretrainedAsync(PretrainedFiles.Open(Model), Backend));
+            using Unet unet = SyncTask.Run(Unet.FromPretrainedAsync(ModelRepository.Open(Model), Backend));
             Tensor<float> latents = Latents();
             latents.Dispose();
             using Tensor<float> promptEmbeds = new Tensor<float>(new TensorShape(1, 77, embeds.Length / 77), embeds);
@@ -74,7 +74,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [Test]
         public void VaeDecoder_MatchesOnnxRuntime() {
-            using VaeDecoder decoder = PretrainedFiles.Complete(VaeDecoder.FromPretrainedAsync(PretrainedFiles.Open(Model), Backend));
+            using VaeDecoder decoder = SyncTask.Run(VaeDecoder.FromPretrainedAsync(ModelRepository.Open(Model), Backend));
             using Tensor<float> latents = Latents();
             Tensor<float> output = decoder.Execute(latents);
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_vae_decoder_output"), output.DownloadToArray(), 1e-3f, "vae decoder output");
@@ -87,7 +87,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         [Test]
         public void VaeEncoder_MatchesOnnxRuntime() {
             float[] image = TestUtils.LoadFromFile($"{Prefix}_img2img_image").Select(v => v * 2f - 1f).ToArray();
-            using VaeEncoder encoder = PretrainedFiles.Complete(VaeEncoder.FromPretrainedAsync(PretrainedFiles.Open(Model), Backend));
+            using VaeEncoder encoder = SyncTask.Run(VaeEncoder.FromPretrainedAsync(ModelRepository.Open(Model), Backend));
             using Tensor<float> sample = new Tensor<float>(new TensorShape(1, 3, 32, 32), image);
             Tensor<float> output = encoder.Execute(sample);
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_vae_encoder_output"), output.DownloadToArray(), 1e-3f, "vae encoder output");

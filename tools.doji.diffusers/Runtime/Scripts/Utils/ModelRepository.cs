@@ -10,11 +10,11 @@ using Unity.InferenceEngine;
 namespace Doji.AI.Diffusers {
 
     /// <summary>
-    /// The files of one diffusion model, read through AI Model Hub.
+    /// One diffusion model repository, read through AI Model Hub: its configs, tokenizer files and models.
     /// One code path serves the async and the sync API: in sync mode every
     /// task it returns is already complete.
     /// </summary>
-    internal sealed class PretrainedFiles {
+    internal sealed class ModelRepository {
 
         private readonly PretrainedRepository _repo;
         private readonly bool _sync;
@@ -23,7 +23,7 @@ namespace Doji.AI.Diffusers {
 
         public DiffusionModel Model { get; }
 
-        private PretrainedFiles(DiffusionModel model, PretrainedRepository repo, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+        private ModelRepository(DiffusionModel model, PretrainedRepository repo, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
             Model = model;
             _repo = repo;
             _sync = sync;
@@ -35,12 +35,12 @@ namespace Doji.AI.Diffusers {
         /// Opens a model for loading without waiting. Works in the Editor and for bundled
         /// or already downloaded models on Windows, macOS, Linux, and iOS.
         /// </summary>
-        public static PretrainedFiles Open(DiffusionModel model) {
+        public static ModelRepository Open(DiffusionModel model) {
             if (model == null) {
                 throw new ArgumentNullException(nameof(model));
             }
             try {
-                return new PretrainedFiles(model, Hub.FromPretrained(model.ModelId), true, null, default);
+                return new ModelRepository(model, Hub.FromPretrained(model.ModelId), true, null, default);
             } catch (FileNotFoundException e) {
                 throw NotDeclared(model, e);
             }
@@ -49,12 +49,12 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Opens a model for loading. Works on every platform.
         /// </summary>
-        public static async Task<PretrainedFiles> OpenAsync(DiffusionModel model, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+        public static async Task<ModelRepository> OpenAsync(DiffusionModel model, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
             if (model == null) {
                 throw new ArgumentNullException(nameof(model));
             }
             try {
-                return new PretrainedFiles(model, await Hub.FromPretrainedAsync(model.ModelId), false, progress, cancellationToken);
+                return new ModelRepository(model, await Hub.FromPretrainedAsync(model.ModelId), false, progress, cancellationToken);
             } catch (FileNotFoundException e) {
                 throw NotDeclared(model, e);
             }
@@ -88,16 +88,6 @@ namespace Doji.AI.Diffusers {
             return _sync
                 ? Task.FromResult(_repo.LoadModel(repoPath))
                 : _repo.LoadModelAsync(repoPath, _progress, _cancellationToken);
-        }
-
-        /// <summary>
-        /// Runs a load that was started in sync mode and returns its result.
-        /// </summary>
-        public static T Complete<T>(Task<T> task) {
-            if (!task.IsCompleted) {
-                throw new InvalidOperationException("A synchronous load had to wait. Use the async FromPretrainedAsync methods instead.");
-            }
-            return task.GetAwaiter().GetResult();
         }
 
         private static Exception NotDeclared(DiffusionModel model, Exception inner) {

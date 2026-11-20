@@ -26,7 +26,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads a config file through AI Model Hub and creates the class it names.
         /// </summary>
-        internal static async Task<C> FromPretrainedAsync<C>(PretrainedFiles files, string configPath, BackendType backend) where C : IConfigurable<T> {
+        internal static async Task<C> FromPretrainedAsync<C>(ModelRepository files, string configPath, BackendType backend) where C : IConfigurable<T> {
             var config = await files.ReadJsonAsync<Config>(configPath)
                 ?? throw new Exception($"Config file '{configPath}' of '{files.Model}' for '{typeof(T).Name}' is empty.");
             return FromConfig<C>(config, backend);

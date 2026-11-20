@@ -13,7 +13,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     public class CLIPTokenizerTest {
 
         private static ClipTokenizer GetTokenizer() {
-            return PretrainedFiles.Complete(LoadTokenizerAsync(PretrainedFiles.Open(TinyModels.SD)));
+            return SyncTask.Run(LoadTokenizerAsync(ModelRepository.Open(TinyModels.SD)));
         }
 
         /// <summary>

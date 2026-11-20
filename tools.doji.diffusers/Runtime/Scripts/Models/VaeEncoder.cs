@@ -16,7 +16,7 @@ namespace Doji.AI.Diffusers {
         /// Encodes the image into the mean of its latent distribution.
         /// </summary>
         public Tensor<float> Execute(Tensor<float> sample) {
-            return Complete(ExecuteAsync(sample, sync: true));
+            return SyncTask.Run(ExecuteAsync(sample, sync: true));
         }
 
         public async Task<Tensor<float>> ExecuteAsync(Tensor<float> sample, bool sync = false) {
@@ -53,7 +53,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads the VAE encoder of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<VaeEncoder> FromPretrainedAsync(PretrainedFiles files, BackendType backend) {
+        internal static Task<VaeEncoder> FromPretrainedAsync(ModelRepository files, BackendType backend) {
             return IModel<VaeConfig>.FromPretrainedAsync<VaeEncoder>(files, DiffusionModel.VaeEncoder, DiffusionModel.VaeEncoderConfig, backend);
         }
     }
