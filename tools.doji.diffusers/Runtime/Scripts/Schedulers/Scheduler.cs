@@ -304,7 +304,7 @@ namespace Doji.AI.Diffusers {
         /// Loads the scheduler config of a diffusion model through AI Model Hub.
         /// </summary>
         internal static System.Threading.Tasks.Task<Scheduler> FromPretrainedAsync(ModelRepository files, BackendType backend) {
-            return IConfigurable<SchedulerConfig>.FromPretrainedAsync<Scheduler>(files, DiffusionModel.SchedulerConfig, backend);
+            return IConfigurable<SchedulerConfig>.FromPretrainedAsync<Scheduler>(files, "scheduler/scheduler_config.json", backend);
         }
 
         /// <summary>

@@ -56,7 +56,7 @@ var pipeline = await DiffusionPipeline.FromPretrainedAsync("julienkay/sd-turbo",
 var image = await pipeline.GenerateAsync("a cat", numInferenceSteps: 1, guidanceScale: 0f);
 
 // High-level wrapper with txt2img and img2img, rendering to a RenderTexture.
-using var sd = await StableDiffusion.FromPretrainedAsync(DiffusionModel.SD_TURBO);
+using var sd = await StableDiffusion.FromPretrainedAsync("julienkay/sd-turbo");
 ```
 
 `FromPretrained` (without `Async`) loads without waiting. It works in the Editor and for bundled or already downloaded models on Windows, macOS, Linux and iOS.

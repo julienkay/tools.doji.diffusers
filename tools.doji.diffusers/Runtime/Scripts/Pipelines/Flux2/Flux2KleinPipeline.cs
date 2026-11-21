@@ -202,23 +202,23 @@ namespace Doji.AI.Diffusers {
             Transformer?.Dispose();
         }
 
-        public static new Task<Flux2KleinPipeline> FromPretrainedAsync(DiffusionModel model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
+        public static new Task<Flux2KleinPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
             return LoadAsAsync(model, false, backend, progress, cancellationToken, LoadAsync);
         }
 
-        public static new Flux2KleinPipeline FromPretrained(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
+        public static new Flux2KleinPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute) {
             return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
         }
 
         internal static Task<Flux2KleinPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
             return DisposeOnFailure(async track => {
-                var tokenizer = new Qwen2Tokenizer(await files.ReadTextAsync(DiffusionModel.TokenizerJson), await files.ReadTextAsync(DiffusionModel.TokenizerConfig));
+                var tokenizer = new Qwen2Tokenizer(await files.ReadTextAsync("tokenizer/tokenizer.json"), await files.ReadTextAsync("tokenizer/tokenizer_config.json"));
                 var scheduler = await Scheduler.FromPretrainedAsync(files, backend); track(scheduler);
                 var vaeDecoder = await VaeDecoder.FromPretrainedAsync(files, backend); track(vaeDecoder);
                 var textEncoder = await LoadTextEncoderAsync(files, backend); track(textEncoder);
                 var transformer = await Flux2Transformer.FromPretrainedAsync(files, backend); track(transformer);
                 return new Flux2KleinPipeline(vaeDecoder, textEncoder, tokenizer, scheduler, transformer, backend) {
-                    ModelInfo = files.Model,
+                    ModelId = files.ModelId,
                     Config = config,
                 };
             });

@@ -16,7 +16,7 @@ namespace Doji.AI.Diffusers.Samples.StreamDiffusionDemo {
 
         private async void Start() {
             // load any model using StableDiffusionPipeline (delivered by AI Model Hub)
-            var pipe = await StableDiffusionPipeline.FromPretrainedAsync(DiffusionModel.SD_TURBO);
+            var pipe = await StableDiffusionPipeline.FromPretrainedAsync("julienkay/sd-turbo");
 
             // Wrap the pipeline in StreamDiffusion
             stream = new StreamDiffusion(

@@ -13,7 +13,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     public abstract class TinyComponentTest {
 
         protected abstract string Prefix { get; }
-        protected abstract DiffusionModel Model { get; }
+        protected abstract string Model { get; }
         protected abstract TensorShape LatentsShape { get; }
 
         /// <summary>The first timestep of the 2-step schedule of the pipeline test.</summary>
@@ -45,7 +45,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public void TextEncoder_MatchesOnnxRuntime() {
             int[] ids = EncodePrompt();
             using Tensor<int> tokens = new Tensor<int>(new TensorShape(1, ids.Length), ids);
-            using TextEncoder textEncoder = new TextEncoder(LoadTextEncoder(Model), null, Backend);
+            using TextEncoder textEncoder = new TextEncoder(SyncTask.Run(ModelRepository.Open(Model).LoadModelAsync("text_encoder/model.onnx")), null, Backend);
             var output = textEncoder.Execute(tokens)[0] as Tensor<float>;
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_prompt_embeds"), output.DownloadToArray(), 1e-4f, "prompt embeddings");
         }
@@ -96,13 +96,13 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
     public class TinyComponentTestSD : TinyComponentTest {
         protected override string Prefix => "tiny_sd";
-        protected override DiffusionModel Model => TinyModels.SD;
+        protected override string Model => TinyModels.SD;
         protected override TensorShape LatentsShape => new TensorShape(1, 4, 32, 32);
     }
 
     public class TinyComponentTestSD2 : TinyComponentTest {
         protected override string Prefix => "tiny_sd2";
-        protected override DiffusionModel Model => TinyModels.SD2;
+        protected override string Model => TinyModels.SD2;
         protected override TensorShape LatentsShape => new TensorShape(1, 4, 32, 32);
     }
 }

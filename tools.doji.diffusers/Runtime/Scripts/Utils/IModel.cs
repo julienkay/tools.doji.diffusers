@@ -18,11 +18,11 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
-        /// Loads a model and its optional config file through AI Model Hub.
+        /// Loads the model of a pipeline part, for example <c>unet</c>, and its optional config file through AI Model Hub.
         /// </summary>
-        internal static async Task<C> FromPretrainedAsync<C>(ModelRepository files, string modelPath, string configPath, BackendType backend) where C : IModel<T> {
-            Config config = await files.ReadOptionalJsonAsync<Config>(configPath);
-            Model model = await files.LoadModelAsync(modelPath);
+        internal static async Task<C> FromPretrainedAsync<C>(ModelRepository files, string part, BackendType backend) where C : IModel<T> {
+            Config config = await files.ReadOptionalJsonAsync<Config>($"{part}/config.json");
+            Model model = await files.LoadModelAsync($"{part}/model.onnx");
             return FromConfig<C>(config, model, backend);
         }
     }

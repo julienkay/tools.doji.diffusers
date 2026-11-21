@@ -15,7 +15,7 @@ namespace Doji.AI.Diffusers {
     /// </summary>
     public abstract partial class DiffusionPipeline : IDiffusionPipeline, IDisposable {
 
-        public DiffusionModel ModelInfo { get; protected set; }
+        public string ModelId { get; protected set; }
         public virtual PipelineConfig Config { get; protected set; }
 
         public VaeEncoder VaeEncoder { get; protected set; }
@@ -78,7 +78,7 @@ namespace Doji.AI.Diffusers {
 
         /// <summary>
         /// Base constructor for a diffusion pipeline.
-        /// To load a pretrained model, use <see cref="FromPretrained(DiffusionModel, BackendType)"/>
+        /// To load a pretrained model, use <see cref="FromPretrained(string, BackendType)"/>
         /// </summary>
         public DiffusionPipeline(
             VaeDecoder vaeDecoder,
@@ -114,7 +114,7 @@ namespace Doji.AI.Diffusers {
         /// </remarks>
         internal DiffusionPipeline(DiffusionPipeline pipe)
             : this(pipe.VaeDecoder, pipe.TextEncoder, pipe.Tokenizer, pipe.Scheduler.Copy(), pipe.Unet, pipe._ops.BackendType) {
-            ModelInfo = pipe.ModelInfo;
+            ModelId = pipe.ModelId;
             Config = pipe.Config;
         }
 
@@ -189,7 +189,7 @@ namespace Doji.AI.Diffusers {
             }
 
             return new Metadata() {
-                Model = ModelInfo.ModelId,
+                Model = ModelId,
                 Pipeline = GetType().Name,
                 Sampler = Scheduler.GetType().Name,
                 Parameters = _parameters,

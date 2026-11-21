@@ -43,7 +43,7 @@ namespace Doji.AI.Diffusers {
         /// Loads the transformer of a diffusion model through AI Model Hub.
         /// </summary>
         internal static Task<Flux2Transformer> FromPretrainedAsync(ModelRepository files, BackendType backend) {
-            return IModel<Flux2TransformerConfig>.FromPretrainedAsync<Flux2Transformer>(files, DiffusionModel.Transformer, DiffusionModel.TransformerConfig, backend);
+            return IModel<Flux2TransformerConfig>.FromPretrainedAsync<Flux2Transformer>(files, "transformer", backend);
         }
     }
 

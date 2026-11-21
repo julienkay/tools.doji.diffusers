@@ -25,7 +25,15 @@ namespace Doji.AI.Diffusers {
     /// </remarks>
     public class StableDiffusion : IDisposable {
 
-        public DiffusionModel Model { get; }
+        /// <summary>
+        /// The model <see cref="FromPretrainedAsync"/> loads when none is given.
+        /// </summary>
+        public const string DefaultModel = "julienkay/sd-turbo";
+
+        /// <summary>
+        /// The Hugging Face repo id of the model, for example <c>julienkay/sd-turbo</c>.
+        /// </summary>
+        public string ModelId { get; }
 
         public BackendType Backend { get; }
 
@@ -36,17 +44,11 @@ namespace Doji.AI.Diffusers {
         private const int WIDTH = 512;
         private const int HEIGHT = 512;
 
-        public StableDiffusion(DiffusionModel model, BackendType backend = BackendType.GPUCompute) {
-            Model = model ?? throw new ArgumentNullException(nameof(model));
-            Backend = backend;
-            Initialize(DiffusionPipeline.FromPretrainedImg2Img(model, backend));
-        }
-
         public StableDiffusion(string modelId, BackendType backend = BackendType.GPUCompute)
-            : this(new DiffusionModel(modelId), backend) { }
+            : this(modelId ?? throw new ArgumentNullException(nameof(modelId)), backend, DiffusionPipeline.FromPretrainedImg2Img(modelId, backend)) { }
 
-        private StableDiffusion(DiffusionModel model, BackendType backend, DiffusionPipeline img2img) {
-            Model = model;
+        private StableDiffusion(string modelId, BackendType backend, DiffusionPipeline img2img) {
+            ModelId = modelId;
             Backend = backend;
             Initialize(img2img);
         }
@@ -55,16 +57,16 @@ namespace Doji.AI.Diffusers {
         /// Loads a model for txt2img and img2img generation. Works on every platform:
         /// models that the project downloads at runtime are fetched on first use.
         /// </summary>
-        /// <param name="model">The model id, for example <c>julienkay/sd-turbo</c>. Null for <see cref="DiffusionModel.Default"/>.</param>
+        /// <param name="modelId">The model id, for example <c>julienkay/sd-turbo</c>. Null for <see cref="DefaultModel"/>.</param>
         public static async Task<StableDiffusion> FromPretrainedAsync(
-            DiffusionModel model = null,
+            string modelId = null,
             BackendType backend = BackendType.GPUCompute,
             IProgress<DownloadProgress> progress = null,
             CancellationToken cancellationToken = default)
         {
-            model ??= DiffusionModel.Default;
-            var img2img = await DiffusionPipeline.FromPretrainedImg2ImgAsync(model, backend, progress, cancellationToken);
-            return new StableDiffusion(model, backend, img2img);
+            modelId ??= DefaultModel;
+            var img2img = await DiffusionPipeline.FromPretrainedImg2ImgAsync(modelId, backend, progress, cancellationToken);
+            return new StableDiffusion(modelId, backend, img2img);
         }
 
         /// <summary>

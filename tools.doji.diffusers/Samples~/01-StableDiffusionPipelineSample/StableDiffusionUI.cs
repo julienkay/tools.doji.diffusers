@@ -24,7 +24,7 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
         private const string _negativePrompts = "worst quality, normal quality, low quality, low res, blurry, text, watermark, logo, banner, extra digits, cropped, jpeg artifacts, signature, username, error, sketch ,duplicate, ugly, monochrome, horror, geometry, mutation, disgusting";
 
         private async void Start() {
-            await LoadModelAsync(Model.GetModelInfo(CustomModel));
+            await LoadModelAsync(Model.GetModelId(CustomModel));
 
             List<TMP_Dropdown.OptionData> options = new List<TMP_Dropdown.OptionData>();
             for (int i = 0; i < Enum.GetNames(typeof(Model)).Length; i++) {
@@ -36,8 +36,8 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
         }
 
         private async void OnModelChanged(int modelIndex) {
-            var model = ((Model)modelIndex).GetModelInfo(CustomModel);
-            if (_stableDiffusion?.Model != model) {
+            var model = ((Model)modelIndex).GetModelId(CustomModel);
+            if (_stableDiffusion?.ModelId != model) {
                 await LoadModelAsync(model);
             }
         }
@@ -46,7 +46,7 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
         /// Loads a model through AI Model Hub. Models other than SD-Turbo must be listed in the project's
         /// model-hub manifest (Project Settings > Doji > AI > AI Model Hub) and downloaded first.
         /// </summary>
-        private async Task LoadModelAsync(DiffusionModel model) {
+        private async Task LoadModelAsync(string model) {
             _stableDiffusion?.Dispose();
             _stableDiffusion = null;
             if (ModelInfo != null) {
@@ -55,7 +55,7 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
             try {
                 _stableDiffusion = await StableDiffusion.FromPretrainedAsync(model);
                 if (ModelInfo != null) {
-                    ModelInfo.text = model.ToString();
+                    ModelInfo.text = model;
                 }
             } catch (Exception e) {
                 Debug.LogException(e);
@@ -92,8 +92,8 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
             if (_stableDiffusion == null)
                 return;
 
-            DiffusionModel model = Model.GetModelInfo(CustomModel);
-            if (_stableDiffusion.Model != model) {
+            string model = Model.GetModelId(CustomModel);
+            if (_stableDiffusion.ModelId != model) {
                 ModelDropdown.value = (int)Model;
             }
         }
@@ -101,19 +101,19 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
     }
 
     /// <summary>
-    /// Enum whose values map to certain known diffusion models (<see cref="DiffusionModel.ValidatedModels"/>)
+    /// Enum whose values map to certain known diffusion models
     /// </summary>
     public enum Model { SD_1_5, SD_2_1, SD_XL, SD_TURBO, SD_XL_TURBO, Custom }
 
     public static class ValidatedModelExtensions {
-        public static DiffusionModel GetModelInfo(this Model model, string customModel) {
+        public static string GetModelId(this Model model, string customModel) {
             return model switch {
-                Model.SD_1_5      => DiffusionModel.SD_1_5,
-                Model.SD_2_1      => DiffusionModel.SD_2_1,
-                Model.SD_XL       => DiffusionModel.SD_XL_BASE,
-                Model.SD_TURBO    => DiffusionModel.SD_TURBO,
-                Model.SD_XL_TURBO => DiffusionModel.SD_XL_TURBO,
-                Model.Custom      => new DiffusionModel(customModel),
+                Model.SD_1_5      => "julienkay/stable-diffusion-v1-5",
+                Model.SD_2_1      => "julienkay/stable-diffusion-2-1",
+                Model.SD_XL       => "stabilityai/stable-diffusion-xl-base-1.0",
+                Model.SD_TURBO    => "julienkay/sd-turbo",
+                Model.SD_XL_TURBO => "stabilityai/sdxl-turbo",
+                Model.Custom      => customModel,
                 _                 => throw new ArgumentException($"Unknown model '{model}'"),
             };
         }

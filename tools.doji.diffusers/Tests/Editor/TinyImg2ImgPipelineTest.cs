@@ -15,7 +15,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         /// <summary>The resource prefix of the reference data, e.g. "tiny_sd".</summary>
         protected abstract string Prefix { get; }
-        protected abstract DiffusionModel Model { get; }
+        protected abstract string Model { get; }
         protected abstract float GuidanceScale { get; }
 
         /// <summary>
@@ -104,19 +104,19 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
     public class TinyImg2ImgPipelineTestSD : TinyImg2ImgPipelineTest {
         protected override string Prefix => "tiny_sd";
-        protected override DiffusionModel Model => TinyModels.SD;
+        protected override string Model => TinyModels.SD;
         protected override float GuidanceScale => 6f;
     }
 
     public class TinyImg2ImgPipelineTestSD2 : TinyImg2ImgPipelineTest {
         protected override string Prefix => "tiny_sd2";
-        protected override DiffusionModel Model => TinyModels.SD2;
+        protected override string Model => TinyModels.SD2;
         protected override float GuidanceScale => 6f;
     }
 
     public class TinyImg2ImgPipelineTestSDXL : TinyImg2ImgPipelineTest {
         protected override string Prefix => "tiny_sdxl";
-        protected override DiffusionModel Model => TinyModels.SDXL;
+        protected override string Model => TinyModels.SDXL;
         protected override float GuidanceScale => 5f;
     }
 }

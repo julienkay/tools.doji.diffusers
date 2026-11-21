@@ -21,10 +21,10 @@ namespace Doji.AI.Diffusers {
         private readonly IProgress<DownloadProgress> _progress;
         private readonly CancellationToken _cancellationToken;
 
-        public DiffusionModel Model { get; }
+        public string ModelId { get; }
 
-        private ModelRepository(DiffusionModel model, PretrainedRepository repo, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            Model = model;
+        private ModelRepository(string modelId, PretrainedRepository repo, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+            ModelId = modelId;
             _repo = repo;
             _sync = sync;
             _progress = progress;
@@ -35,28 +35,28 @@ namespace Doji.AI.Diffusers {
         /// Opens a model for loading without waiting. Works in the Editor and for bundled
         /// or already downloaded models on Windows, macOS, Linux, and iOS.
         /// </summary>
-        public static ModelRepository Open(DiffusionModel model) {
-            if (model == null) {
-                throw new ArgumentNullException(nameof(model));
+        public static ModelRepository Open(string modelId) {
+            if (modelId == null) {
+                throw new ArgumentNullException(nameof(modelId));
             }
             try {
-                return new ModelRepository(model, Hub.FromPretrained(model.ModelId), true, null, default);
+                return new ModelRepository(modelId, Hub.FromPretrained(modelId), true, null, default);
             } catch (FileNotFoundException e) {
-                throw NotDeclared(model, e);
+                throw NotDeclared(modelId, e);
             }
         }
 
         /// <summary>
         /// Opens a model for loading. Works on every platform.
         /// </summary>
-        public static async Task<ModelRepository> OpenAsync(DiffusionModel model, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            if (model == null) {
-                throw new ArgumentNullException(nameof(model));
+        public static async Task<ModelRepository> OpenAsync(string modelId, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+            if (modelId == null) {
+                throw new ArgumentNullException(nameof(modelId));
             }
             try {
-                return new ModelRepository(model, await Hub.FromPretrainedAsync(model.ModelId), false, progress, cancellationToken);
+                return new ModelRepository(modelId, await Hub.FromPretrainedAsync(modelId), false, progress, cancellationToken);
             } catch (FileNotFoundException e) {
-                throw NotDeclared(model, e);
+                throw NotDeclared(modelId, e);
             }
         }
 
@@ -90,11 +90,11 @@ namespace Doji.AI.Diffusers {
                 : _repo.LoadModelAsync(repoPath, _progress, _cancellationToken);
         }
 
-        private static Exception NotDeclared(DiffusionModel model, Exception inner) {
+        private static Exception NotDeclared(string modelId, Exception inner) {
             return new FileNotFoundException(
-                $"{DiffusionModel.PackageId} could not find the diffusion model '{model.ModelId}'. " +
+                $"tools.doji.diffusers could not find the diffusion model '{modelId}'. " +
                 $"Add it to a model-hub-manifest.json (for example the project manifest in Project Settings > Doji > AI > AI Model Hub) " +
-                $"and download it in Window > AI Model Hub. Review the model's license at {model.Url}. {inner.Message}",
+                $"and download it in Window > AI Model Hub. Review the model's license at https://huggingface.co/{modelId}. {inner.Message}",
                 inner);
         }
     }

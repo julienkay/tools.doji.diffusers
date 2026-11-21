@@ -28,7 +28,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
             Assert.That(asyncPipeline, Is.InstanceOf<StableDiffusionPipeline>());
             Assert.That(syncPipeline, Is.InstanceOf<StableDiffusionPipeline>());
-            Assert.That(asyncPipeline.ModelInfo, Is.EqualTo(TinyModels.SD));
+            Assert.That(asyncPipeline.ModelId, Is.EqualTo(TinyModels.SD));
 
             var img2img = (DiffusionPipeline)syncPipeline.As<IImg2ImgPipeline>();
             Assert.That(img2img, Is.InstanceOf<StableDiffusionImg2ImgPipeline>());

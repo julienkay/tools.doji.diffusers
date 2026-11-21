@@ -14,7 +14,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         /// <summary>The resource prefix of the reference data, e.g. "tiny_sd".</summary>
         protected abstract string Prefix { get; }
-        protected abstract DiffusionModel Model { get; }
+        protected abstract string Model { get; }
         protected abstract TensorShape LatentsShape { get; }
         protected abstract int Size { get; }
         protected abstract float GuidanceScale { get; }
@@ -141,7 +141,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     /// </summary>
     public class TinyPipelineTestSD : TinyPipelineTest {
         protected override string Prefix => "tiny_sd";
-        protected override DiffusionModel Model => TinyModels.SD;
+        protected override string Model => TinyModels.SD;
         protected override TensorShape LatentsShape => new TensorShape(1, 4, 32, 32);
         protected override int Size => 64;
         protected override float GuidanceScale => 6f;
@@ -165,7 +165,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     /// </summary>
     public class TinyPipelineTestSD2 : TinyPipelineTest {
         protected override string Prefix => "tiny_sd2";
-        protected override DiffusionModel Model => TinyModels.SD2;
+        protected override string Model => TinyModels.SD2;
         protected override TensorShape LatentsShape => new TensorShape(1, 4, 32, 32);
         protected override int Size => 64;
         protected override float GuidanceScale => 6f;
@@ -178,7 +178,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     /// </summary>
     public class TinyPipelineTestSDXL : TinyPipelineTest {
         protected override string Prefix => "tiny_sdxl";
-        protected override DiffusionModel Model => TinyModels.SDXL;
+        protected override string Model => TinyModels.SDXL;
         protected override TensorShape LatentsShape => new TensorShape(1, 4, 32, 32);
         protected override int Size => 64;
         protected override float GuidanceScale => 5f;

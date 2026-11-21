@@ -79,7 +79,7 @@ namespace Doji.AI.Diffusers {
         /// Loads the Unet of a diffusion model through AI Model Hub.
         /// </summary>
         internal static Task<Unet> FromPretrainedAsync(ModelRepository files, BackendType backend) {
-            return IModel<UnetConfig>.FromPretrainedAsync<Unet>(files, DiffusionModel.Unet, DiffusionModel.UnetConfig, backend);
+            return IModel<UnetConfig>.FromPretrainedAsync<Unet>(files, "unet", backend);
         }
     }
 }

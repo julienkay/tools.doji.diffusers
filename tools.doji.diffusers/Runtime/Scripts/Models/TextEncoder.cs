@@ -54,8 +54,8 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads a text encoder of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<TextEncoder> FromPretrainedAsync(ModelRepository files, string modelPath, string configPath, BackendType backend) {
-            return IModel<TextEncoderConfig>.FromPretrainedAsync<TextEncoder>(files, modelPath, configPath, backend);
+        internal static Task<TextEncoder> FromPretrainedAsync(ModelRepository files, string part, BackendType backend) {
+            return IModel<TextEncoderConfig>.FromPretrainedAsync<TextEncoder>(files, part, backend);
         }
     }
 }

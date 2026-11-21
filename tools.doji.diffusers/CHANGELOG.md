@@ -16,8 +16,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 - Models are delivered by AI Model Hub (`tools.doji.model-hub`). The package declares no model: list the models in the project's AI Model Hub manifest.
 - Added `FromPretrainedAsync` to all pipelines, `DiffusionPipeline.FromPretrainedImg2ImgAsync`, and `StableDiffusion.FromPretrainedAsync`. `FromPretrained` now loads through AI Model Hub without waiting.
-- `DiffusionModel` names a model and its repository paths; it no longer carries download URLs or Resources/StreamingAssets paths.
-- `StableDiffusion.Model` and `Backend` are read-only. Create a new instance to switch models.
+- Models are named by their Hugging Face repo id, a `string` such as `"julienkay/sd-turbo"`. `DiffusionPipeline.ModelInfo` is now `ModelId` and `StableDiffusion.Model` is now `ModelId`, both `string`.
+- `StableDiffusion.ModelId` and `Backend` are read-only. Create a new instance to switch models.
 - Depends on `com.unity.ai.inference` 2.6.1 and Unity 6000.3.
 - Each pipeline implements its steps once. `Generate` runs them synchronously, `GenerateAsync` yields to the main thread while the models run.
 - `EncodePrompt` returns the positive and the negative embeddings separately, as diffusers' `encode_prompt` does. The denoising loop concatenates them.
@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - The `Project Settings > Diffusers > Model Hub` page, its downloader and the conversion window. Use `Window > AI Model Hub`.
 - Loading models from `Resources` and `StreamingAssets`.
 - Public `FromPretrained` methods of `Unet`, `TextEncoder`, `VaeEncoder`, `VaeDecoder` and `Scheduler`.
-- `DiffusionModel.__TEST_SD_TINY`. The tests now name their tiny models themselves.
+- `DiffusionModel`, with its model constants, `ValidatedModels` and repository path constants. Pass the repo id as a `string`. The AI Model Hub manifest lists the models a project uses. The default model is `StableDiffusion.DefaultModel`.
 - The `NonZero` extension method, which was not implemented. Use `Ops.NonZero` of `tools.doji.sentis-utils`.
 
 ### Fixed
