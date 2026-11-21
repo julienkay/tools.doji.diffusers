@@ -20,7 +20,8 @@ namespace Doji.AI.Diffusers {
 
         protected ModelRunner(Model model, BackendType backend, int layersPerFrame) {
             Model = model ?? throw new ArgumentNullException(nameof(model));
-            Worker = new Worker(Model, backend);
+            // Frees the CPU copy of the weights on the GPU, so a pipeline does not hold its models in RAM.
+            Worker = WorkerUtils.CreateWorkerWithWeightsOnGpu(Model, backend);
             _layersPerFrame = layersPerFrame;
         }
 
