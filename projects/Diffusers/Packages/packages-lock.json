@@ -13,14 +13,6 @@
       },
       "url": "https://packages.unity.com"
     },
-    "com.unity.asset-store-tools": {
-      "version": "file:com.unity.asset-store-tools",
-      "depth": 0,
-      "source": "embedded",
-      "dependencies": {
-        "com.unity.nuget.newtonsoft-json": "3.2.1"
-      }
-    },
     "com.unity.burst": {
       "version": "1.8.27",
       "depth": 2,
@@ -179,6 +171,15 @@
         "tools.doji.formats.onnx": "1.0.0",
         "com.unity.ai.inference": "2.6.1",
         "com.unity.nuget.newtonsoft-json": "3.2.2"
+      }
+    },
+    "tools.doji.onnx-model-loader": {
+      "version": "file:../../../../tools.doji.onnx-model-loader/tools.doji.onnx-model-loader",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "tools.doji.formats.onnx": "1.0.0",
+        "com.unity.ai.inference": "2.6.1"
       }
     },
     "tools.doji.pngcs": {

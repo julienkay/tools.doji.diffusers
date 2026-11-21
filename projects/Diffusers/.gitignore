@@ -92,6 +92,7 @@ Thumbs.db
 /[Pp]ackages/[Cc]om.unity.asset-store-tools*
 /[Aa]ssets/[Ss]treamingAssets*
 /*.png
+/*.bin
 # Local scratch: generated images, test scripts, old Resources models
 /[Aa]ssets/
 /out.txt
