@@ -1,5 +1,6 @@
 using Doji.AI.Transformers;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
@@ -127,6 +128,8 @@ namespace Doji.AI.Diffusers {
                 .Concatenate(last);
             return _ops.NewTensor(new TensorShape(1, ids.Length), ids);
         }
+
+        protected override IEnumerable<ModelRunner> Models => TextEncoder2 == null ? base.Models : base.Models.Append(TextEncoder2);
 
         public override void Dispose() {
             base.Dispose();

@@ -144,6 +144,24 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             }
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_image_slice"), slice, 1e-3f, "image slice");
         }
+
+        [Test]
+        public void ModelOffload_GivesTheSameImageEachRun() {
+            using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
+            pipeline.EnableModelOffload();
+            for (int run = 0; run < 2; run++) {
+                using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+                Tensor<float> image = pipeline.Generate(new Parameters() {
+                    Prompt = TinyModels.Prompt,
+                    Width = Size,
+                    Height = Size,
+                    NumInferenceSteps = Steps,
+                    GuidanceScale = GuidanceScale,
+                    Latents = latents,
+                });
+                TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-5f, $"image of run {run}");
+            }
+        }
     }
 
     /// <summary>

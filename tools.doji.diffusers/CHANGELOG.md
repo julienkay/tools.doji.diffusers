@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 - `GuidanceRescale` works in all pipelines (`rescale_noise_cfg` of diffusers). Before, the parameter had no effect.
 - `GenerateAsync` for all pipelines, including the SDXL img2img pipeline.
+- `DiffusionPipeline.EnableModelOffload`, which keeps one model on the GPU at a time, like diffusers' `enable_model_cpu_offload`. FLUX.2 [klein] 4B then needs about 5 GB of GPU memory instead of 12 GB, and each image takes about 1 s longer.
 
 ### Changed
 

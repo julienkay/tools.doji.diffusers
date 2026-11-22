@@ -11,7 +11,27 @@ namespace Doji.AI.Diffusers {
     public abstract class ModelRunner : IDisposable {
 
         protected Model Model { get; }
-        protected Worker Worker { get; }
+
+        /// <summary>
+        /// The worker of the model. With <see cref="Offload"/>, getting it moves the model to the GPU.
+        /// </summary>
+        protected Worker Worker {
+            get {
+                if (_worker == null) {
+                    Offload?.MoveToGpu(this);
+                    // An offloaded model keeps its weights in RAM too, so moving it back to RAM is free.
+                    _worker = Offload != null ? new Worker(Model, _backend) : WorkerUtils.CreateWorkerWithWeightsOnGpu(Model, _backend);
+                }
+                return _worker;
+            }
+        }
+        private Worker _worker;
+        private readonly BackendType _backend;
+
+        /// <summary>
+        /// Keeps one model of a pipeline on the GPU at a time, or null to keep this model on the GPU.
+        /// </summary>
+        internal ModelOffload Offload { get; set; }
 
         /// <summary>
         /// The number of layers that an async run schedules before it yields to the next frame.
@@ -20,8 +40,9 @@ namespace Doji.AI.Diffusers {
 
         protected ModelRunner(Model model, BackendType backend, int layersPerFrame) {
             Model = model ?? throw new ArgumentNullException(nameof(model));
+            _backend = backend;
             // Frees the CPU copy of the weights on the GPU, so a pipeline does not hold its models in RAM.
-            Worker = WorkerUtils.CreateWorkerWithWeightsOnGpu(Model, backend);
+            _worker = WorkerUtils.CreateWorkerWithWeightsOnGpu(Model, backend);
             _layersPerFrame = layersPerFrame;
         }
 
@@ -55,8 +76,17 @@ namespace Doji.AI.Diffusers {
             SetInput(Model.inputs[index].name, input);
         }
 
+        /// <summary>
+        /// Moves the weights of the model from the GPU to RAM and frees the worker's GPU memory.
+        /// </summary>
+        internal void MoveToCpu() {
+            _worker?.DisposeAndMoveWeightsToCpu();
+            _worker = null;
+        }
+
         public virtual void Dispose() {
-            Worker.Dispose();
+            _worker?.Dispose();
+            _worker = null;
         }
     }
 }

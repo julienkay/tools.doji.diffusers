@@ -1,5 +1,6 @@
 using Doji.AI.Transformers;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
@@ -558,6 +559,24 @@ namespace Doji.AI.Diffusers {
                     return batch;
                 default:
                     throw new ArgumentException($"Invalid negative prompt argument {negativePrompt.GetType()}", nameof(negativePrompt));
+            }
+        }
+
+        /// <summary>
+        /// The models of the pipeline.
+        /// </summary>
+        protected virtual IEnumerable<ModelRunner> Models => new ModelRunner[] { VaeEncoder, VaeDecoder, TextEncoder, Unet }.Where(m => m != null);
+
+        /// <summary>
+        /// Keeps one model on the GPU at a time, like diffusers' <c>enable_model_cpu_offload</c>. A model moves to the
+        /// GPU when it runs, and the model that was there moves to RAM. This lowers the GPU memory a pipeline needs to
+        /// about that of its largest model, but each move takes time.
+        /// </summary>
+        public void EnableModelOffload() {
+            var offload = new ModelOffload();
+            foreach (ModelRunner model in Models) {
+                model.MoveToCpu();
+                model.Offload = offload;
             }
         }
 

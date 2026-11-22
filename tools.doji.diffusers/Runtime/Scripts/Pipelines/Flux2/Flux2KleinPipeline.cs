@@ -2,6 +2,8 @@ using Doji.AI.Transformers;
 using Doji.Downloads;
 using Newtonsoft.Json;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
@@ -196,6 +198,8 @@ namespace Doji.AI.Diffusers {
             double b = m200 - 200.0 * a;
             return (float)(a * numSteps + b);
         }
+
+        protected override IEnumerable<ModelRunner> Models => base.Models.Append(Transformer);
 
         public override void Dispose() {
             base.Dispose();
