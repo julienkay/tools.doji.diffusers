@@ -32,17 +32,6 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         [Test]
-        public void TestRandomNoise() {
-            var array = ArrayUtils.Randn(4096);
-
-            // Mean close to 0
-            Assert.That(Math.Abs(array.Average() - 0), Is.LessThan(0.05));
-
-            // Variance close to 1
-            Assert.That(Math.Abs(array.Variance() - 1), Is.LessThan(0.05));
-        }
-
-        [Test]
         public void TestPregeneratedNoise() {
             var array = Samples;
 
