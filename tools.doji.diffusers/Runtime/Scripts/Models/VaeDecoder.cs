@@ -12,6 +12,14 @@ namespace Doji.AI.Diffusers {
             Config = config ?? new VaeConfig();
         }
 
+        /// <summary>
+        /// A model whose weights stay in <paramref name="file"/> until its worker needs them. It disposes the file.
+        /// </summary>
+        public VaeDecoder(ModelFile file, VaeConfig config, BackendType backend = BackendType.GPUCompute)
+            : base(file, backend, layersPerFrame: 50) {
+            Config = config ?? new VaeConfig();
+        }
+
         public Tensor<float> Execute(Tensor<float> latentSample) {
             return SyncTask.Run(ExecuteAsync(latentSample, sync: true));
         }

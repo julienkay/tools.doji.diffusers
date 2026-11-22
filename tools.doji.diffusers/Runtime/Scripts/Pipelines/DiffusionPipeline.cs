@@ -570,15 +570,15 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Keeps one model on the GPU at a time, like diffusers' <c>enable_model_cpu_offload</c>. A model moves to the
         /// GPU when it runs, and frees the GPU memory of the model that ran before it. This lowers the GPU memory a
-        /// pipeline needs to about that of its largest model, but each move takes time. A model that
-        /// <c>FromPretrained</c> loaded reads its weights from its file again; a model created from a
-        /// <see cref="Model"/> keeps its weights in RAM.
+        /// pipeline needs to about that of its largest model, but each move takes time.
         /// </summary>
-        public void EnableModelCpuOffload() {
+        /// <param name="keepInRam">Whether the weights of the models that <c>FromPretrained</c> loaded stay in RAM,
+        /// which makes a move faster. Otherwise a model reads them from its file again. A model created from a
+        /// <see cref="Model"/> always keeps them in RAM.</param>
+        public void EnableModelCpuOffload(bool keepInRam = false) {
             var offload = new ModelOffload();
             foreach (ModelRunner model in Models) {
-                model.MoveToCpu();
-                model.Offload = offload;
+                model.EnableOffload(offload, keepInRam);
             }
         }
 

@@ -16,11 +16,25 @@ namespace Doji.AI.Diffusers {
         public Unet(Model model, UnetConfig config, BackendType backend = BackendType.GPUCompute)
             : base(model, backend, layersPerFrame: 300) {
             Config = config ?? new UnetConfig();
-            int index = Model.inputs.FindIndex(i => i.name == "timestep");
-            if (index < 0) {
-                throw new ArgumentException("The unet model has no input named 'timestep'.", nameof(model));
+            _timestepInput = FindTimestepInput();
+        }
+
+        /// <summary>
+        /// A model whose weights stay in <paramref name="file"/> until its worker needs them. It disposes the file.
+        /// </summary>
+        public Unet(ModelFile file, UnetConfig config, BackendType backend = BackendType.GPUCompute)
+            : base(file, backend, layersPerFrame: 300) {
+            Config = config ?? new UnetConfig();
+            _timestepInput = FindTimestepInput();
+        }
+
+        private Model.Input FindTimestepInput() {
+            foreach (Model.Input input in Inputs) {
+                if (input.name == "timestep") {
+                    return input;
+                }
             }
-            _timestepInput = Model.inputs[index];
+            throw new ArgumentException("The unet model has no input named 'timestep'.");
         }
 
         public Tensor<float> Execute(

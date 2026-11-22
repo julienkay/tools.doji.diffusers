@@ -91,16 +91,13 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
-        /// Loads a model whose weights stay in its file until a worker needs them, so they are never in RAM. On the
-        /// Web, where a bundled model is not a file, it loads the whole model.
+        /// Opens a model whose weights stay in its file until a worker needs them, so they are not in RAM.
         /// </summary>
-        public async Task<Model> LoadModelFromFileAsync(string repoPath) {
-            if (UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WebGLPlayer) {
-                return await LoadModelAsync(repoPath);
-            }
+        public Task<ModelFile> OpenModelAsync(string repoPath) {
             _cancellationToken.ThrowIfCancellationRequested();
-            string path = _sync ? _repo.GetModelPath(repoPath) : await _repo.GetModelPathAsync(repoPath, _progress, _cancellationToken);
-            return SentisFileLoader.Load(path);
+            return _sync
+                ? Task.FromResult(_repo.OpenModel(repoPath))
+                : _repo.OpenModelAsync(repoPath, _progress, _cancellationToken);
         }
 
         private static Exception NotDeclared(string modelId, Exception inner) {

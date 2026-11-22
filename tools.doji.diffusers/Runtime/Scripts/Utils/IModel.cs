@@ -7,7 +7,8 @@ namespace Doji.AI.Diffusers {
 
     public interface IModel<T> : IConfigurable<T> where T : Config {
 
-        private static C FromConfig<C>(Config config, Model model, BackendType backend) where C : IModel<T> {
+        /// <param name="model">The <see cref="Model"/> or <see cref="ModelFile"/>.</param>
+        private static C FromConfig<C>(Config config, object model, BackendType backend) where C : IModel<T> {
             Type type = typeof(C);
             try {
                 return (C)Activator.CreateInstance(type, model, config, backend);
@@ -20,13 +21,21 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads the model of a pipeline part, for example <c>unet</c>, and its optional config file through AI Model Hub.
         /// Its weights stay in its file until a worker needs them, unless <paramref name="inMemory"/> is set for a part
-        /// that changes its model.
+        /// that changes its model. On the Web, where a bundled model is not a file, it loads the whole model.
         /// </summary>
         internal static async Task<C> FromPretrainedAsync<C>(ModelRepository files, string part, BackendType backend, bool inMemory = false) where C : IModel<T> {
             Config config = await files.ReadOptionalJsonAsync<Config>($"{part}/config.json");
             string repoPath = $"{part}/model.onnx";
-            Model model = inMemory ? await files.LoadModelAsync(repoPath) : await files.LoadModelFromFileAsync(repoPath);
-            return FromConfig<C>(config, model, backend);
+            if (inMemory || UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WebGLPlayer) {
+                return FromConfig<C>(config, await files.LoadModelAsync(repoPath), backend);
+            }
+            ModelFile file = await files.OpenModelAsync(repoPath);
+            try {
+                return FromConfig<C>(config, file, backend);
+            } catch {
+                file.Dispose();
+                throw;
+            }
         }
     }
 }

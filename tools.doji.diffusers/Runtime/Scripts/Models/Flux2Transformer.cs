@@ -16,6 +16,14 @@ namespace Doji.AI.Diffusers {
             Config = config ?? new Flux2TransformerConfig();
         }
 
+        /// <summary>
+        /// A model whose weights stay in <paramref name="file"/> until its worker needs them. It disposes the file.
+        /// </summary>
+        public Flux2Transformer(ModelFile file, Flux2TransformerConfig config, BackendType backend = BackendType.GPUCompute)
+            : base(file, backend, layersPerFrame: 300) {
+            Config = config ?? new Flux2TransformerConfig();
+        }
+
         /// <param name="hiddenStates">The packed image tokens, (batch, image tokens, in_channels).</param>
         /// <param name="encoderHiddenStates">The prompt embeddings, (batch, text tokens, joint_attention_dim).</param>
         /// <param name="timestep">The timestep divided by 1000, (batch).</param>

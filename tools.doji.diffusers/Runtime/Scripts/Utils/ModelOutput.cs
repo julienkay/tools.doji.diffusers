@@ -18,10 +18,10 @@ namespace Doji.AI.Diffusers {
 
         public ModelOutput() : base() { }
 
-        public void GetOutputs(Model model, Worker worker) {
+        public void GetOutputs(IEnumerable<Model.Output> outputs, Worker worker) {
             Clear();
             int i = 0;
-            foreach (var output in model.outputs) {
+            foreach (var output in outputs) {
                 this[i++] = worker.PeekOutput(output.name);
             }
         }

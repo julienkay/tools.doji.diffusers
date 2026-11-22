@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
@@ -10,7 +11,18 @@ namespace Doji.AI.Diffusers {
     /// </summary>
     public abstract class ModelRunner : IDisposable {
 
-        protected Model Model { get; }
+        /// <summary>
+        /// The model with its weights in memory, or null for a model in a <see cref="ModelFile"/>.
+        /// </summary>
+        private readonly Model _model;
+
+        /// <summary>
+        /// The open file of the model, or null for a model in memory. The runner disposes it.
+        /// </summary>
+        private readonly ModelFile _file;
+
+        protected IReadOnlyList<Model.Input> Inputs => _file?.Inputs ?? _model.inputs;
+        protected IReadOnlyList<Model.Output> Outputs => _file?.Outputs ?? _model.outputs;
 
         /// <summary>
         /// The worker of the model. With <see cref="Offload"/>, getting it moves the model to the GPU.
@@ -38,10 +50,20 @@ namespace Doji.AI.Diffusers {
         private readonly int _layersPerFrame;
 
         protected ModelRunner(Model model, BackendType backend, int layersPerFrame) {
-            Model = model ?? throw new ArgumentNullException(nameof(model));
+            _model = model ?? throw new ArgumentNullException(nameof(model));
             _backend = backend;
-            _worker = CreateWorker();
             _layersPerFrame = layersPerFrame;
+            _worker = CreateWorker();
+        }
+
+        /// <summary>
+        /// A runner whose weights stay in <paramref name="file"/> until its worker needs them. The runner disposes the file.
+        /// </summary>
+        protected ModelRunner(ModelFile file, BackendType backend, int layersPerFrame) {
+            _file = file ?? throw new ArgumentNullException(nameof(file));
+            _backend = backend;
+            _layersPerFrame = layersPerFrame;
+            _worker = CreateWorker();
         }
 
         /// <summary>
@@ -71,29 +93,40 @@ namespace Doji.AI.Diffusers {
         }
 
         protected void SetInput(int index, Tensor input) {
-            SetInput(Model.inputs[index].name, input);
+            SetInput(Inputs[index].name, input);
         }
 
         /// <summary>
-        /// Creates a worker whose weights are only on the GPU. A model loaded from a file reads them from the file. An
-        /// offloaded model in memory keeps them in RAM too, so it can create a worker again.
+        /// Creates a worker whose weights are only on the GPU. A model in a file reads them from the file, or from its
+        /// copy in RAM. An offloaded model in memory keeps them in RAM too, so it can create a worker again.
         /// </summary>
         private Worker CreateWorker() {
-            if (SentisFileLoader.IsFromFile(Model)) {
-                return SentisFileLoader.CreateWorker(Model, _backend);
+            if (_file != null) {
+                return _file.CreateWorker(_backend);
             }
-            return Offload != null ? new Worker(Model, _backend) : WorkerUtils.CreateWorkerWithWeightsOnGpu(Model, _backend);
+            return Offload != null ? new Worker(_model, _backend) : WorkerUtils.CreateWorkerWithWeightsOnGpu(_model, _backend);
         }
 
         /// <summary>
-        /// Frees the GPU memory of the model. A model in memory moves its weights to RAM; a model loaded from a file
-        /// reads them from the file again.
+        /// Prepares the model for <see cref="ModelOffload"/>: frees its GPU memory, and keeps its weights in RAM or
+        /// reads them from its file again. A model in memory always keeps them in RAM.
+        /// </summary>
+        internal void EnableOffload(ModelOffload offload, bool keepInRam) {
+            MoveToCpu();
+            Offload = offload;
+            if (_file != null) {
+                _file.KeepWeightsInMemory = keepInRam;
+            }
+        }
+
+        /// <summary>
+        /// Frees the GPU memory of the model. A model in memory moves its weights to RAM first.
         /// </summary>
         internal void MoveToCpu() {
             if (_worker == null) {
                 return;
             }
-            if (SentisFileLoader.IsFromFile(Model)) {
+            if (_file != null) {
                 _worker.Dispose();
             } else {
                 _worker.DisposeAndMoveWeightsToCpu();
@@ -104,6 +137,7 @@ namespace Doji.AI.Diffusers {
         public virtual void Dispose() {
             _worker?.Dispose();
             _worker = null;
+            _file?.Dispose();
         }
     }
 }

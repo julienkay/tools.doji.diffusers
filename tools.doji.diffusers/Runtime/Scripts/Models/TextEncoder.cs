@@ -15,6 +15,14 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// A model whose weights stay in <paramref name="file"/> until its worker needs them. It disposes the file.
+        /// </summary>
+        public TextEncoder(ModelFile file, TextEncoderConfig config, BackendType backend = BackendType.GPUCompute)
+            : base(file, backend, layersPerFrame: 100) {
+            Config = config ?? new TextEncoderConfig();
+        }
+
+        /// <summary>
         /// Encodes the token ids. The outputs belong to the encoder: the next run overwrites them.
         /// Use <see cref="CopyOutput(int)"/> to keep one.
         /// </summary>
@@ -25,7 +33,7 @@ namespace Doji.AI.Diffusers {
         public async Task<ModelOutput> ExecuteAsync(Tensor<int> inputIds, bool sync = false) {
             SetInput(0, inputIds);
             await RunAsync(sync);
-            _output.GetOutputs(Model, Worker);
+            _output.GetOutputs(Outputs, Worker);
             return _output;
         }
 
@@ -36,7 +44,7 @@ namespace Doji.AI.Diffusers {
             SetInput("input_ids", inputIds);
             SetInput("attention_mask", attentionMask);
             await RunAsync(sync);
-            _output.GetOutputs(Model, Worker);
+            _output.GetOutputs(Outputs, Worker);
             return _output;
         }
 

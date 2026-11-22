@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `GuidanceRescale` works in all pipelines (`rescale_noise_cfg` of diffusers). Before, the parameter had no effect.
 - `GenerateAsync` for all pipelines, including the SDXL img2img pipeline.
 - `FromPretrained` reads each weight from its file straight to the GPU, so the weights are not in RAM. FLUX.2 [klein] 4B loads in about 6 s instead of 20 s, and its pipeline uses about 1 GB of RAM instead of 5–10 GB.
-- `DiffusionPipeline.EnableModelCpuOffload`, which keeps one model on the GPU at a time, like diffusers' `enable_model_cpu_offload`. FLUX.2 [klein] 4B then needs about 5 GB of GPU memory instead of 12 GB. The models reload from their files, which takes about 5 s per image when the files are in the system's file cache.
+- `DiffusionPipeline.EnableModelCpuOffload`, which keeps one model on the GPU at a time, like diffusers' `enable_model_cpu_offload`. FLUX.2 [klein] 4B then needs about 5 GB of GPU memory instead of 12 GB. The models reload from their files, which takes about 5 s per image when the files are in the system's file cache. `EnableModelCpuOffload(keepInRam: true)` keeps the weights in RAM instead, for slow disks.
+- The model runners (`TextEncoder`, `Unet`, `VaeDecoder`, `Flux2Transformer`) take a `ModelFile` of `tools.doji.sentis-utils`. The runner disposes the file.
 
 ### Changed
 
@@ -24,6 +25,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Each pipeline implements its steps once. `Generate` runs them synchronously, `GenerateAsync` yields to the main thread while the models run.
 - `EncodePrompt` returns the positive and the negative embeddings separately, as diffusers' `encode_prompt` does. The denoising loop concatenates them.
 - `Scheduler.Timesteps` is a `float[]` for all schedulers.
+- `ModelRunner` has `Inputs` and `Outputs` instead of `Model`, and `ModelOutput.GetOutputs` takes the outputs instead of the model.
 - The callback runs after every denoising step.
 - `VaeEncoder` is a property of `DiffusionPipeline`. `StreamDiffusion` uses the encoder of its pipeline.
 - The SDXL pipelines share the base class `StableDiffusionXLPipelineBase`. `StableDiffusionXLControlNetPipeline` throws a `NotImplementedException` from `Generate` until the ControlNet runs.
