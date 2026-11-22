@@ -83,6 +83,42 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_prompt_embeds"), output.DownloadToArray(), 1e-4f, "prompt embeddings");
         }
 
+        /// <summary>
+        /// Left padding and a prompt of padding only give attention rows whose keys are all masked. The export has
+        /// no NaN guard after the softmax (see tools/flux2/flux2_onnx.py), so those rows must still give finite
+        /// embeddings, and attention slicing and flash attention must give the same ones.
+        /// </summary>
+        [Test]
+        public void TextEncoder_GivesNoNaNForMaskedRows([Values("left", "all", "holes")] string padding,
+                                                        [Values("default", "sliced", "flash")] string attention) {
+            int length = Flux2KleinPipeline.MaxSequenceLength;
+            int[] mask = Enumerable.Range(0, length).Select(i => padding switch {
+                "left" => i < length - 4 ? 0 : 1,
+                "all" => 0,
+                _ => i % 3 == 0 ? 1 : 0,
+            }).ToArray();
+            float[] expected = Encode(_pipeline, mask);
+            Assert.That(expected.Any(float.IsNaN), Is.False, "NaN in the prompt embeddings");
+            if (attention == "default") {
+                return;
+            }
+            using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
+            if (attention == "sliced") {
+                pipeline.EnableAttentionSlicing(maxScoreBytes: 1);
+            } else {
+                pipeline.EnableFlashAttention();
+            }
+            TestUtils.AssertClose(expected, Encode(pipeline, mask), 1e-4f, $"prompt embeddings with {attention} attention");
+        }
+
+        private float[] Encode(Flux2KleinPipeline pipeline, int[] maskValues) {
+            int length = maskValues.Length;
+            using var ids = new Tensor<int>(new TensorShape(1, length), Ints($"{Prefix}_prompt_input_ids"));
+            using var mask = new Tensor<int>(new TensorShape(1, length), maskValues);
+            var output = SyncTask.Run(pipeline.TextEncoder.ExecuteAsync(ids, mask, sync: true))[0] as Tensor<float>;
+            return output.DownloadToArray();
+        }
+
         [Test]
         public void Transformer_MatchesOnnxRuntime() {
             float[] latents = TestUtils.LoadFromFile($"{Prefix}_latents");

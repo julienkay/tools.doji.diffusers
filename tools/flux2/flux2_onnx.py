@@ -88,6 +88,7 @@ def _export(module, args, path, inputs, outputs, dynamic_axes, weights=None):
         program = torch.onnx.export(module, args, None, input_names=inputs, output_names=outputs, dynamic_axes=dynamic_axes,
                                     opset_version=18, dynamo=True)
         _add_layer_norm_biases(program.model)
+        _remove_softmax_nan_guards(program.model)
         program.save(path, external_data=True)
     else:
         import onnx_ir as ir
@@ -107,6 +108,7 @@ def _export(module, args, path, inputs, outputs, dynamic_axes, weights=None):
         # The rest of what torch's optimize does.
         onnx_fusions.fuse(program.model)
         _add_layer_norm_biases(program.model)
+        _remove_softmax_nan_guards(program.model)
         # ir.save writes the external data one tensor at a time; ONNXProgram.save holds them all.
         ir.save(program.model, path, external_data=os.path.basename(path) + ".data")
         _log_memory(f"saved {path}")
@@ -255,6 +257,41 @@ def _watch_memory(fraction=0.75):
             time.sleep(0.5)
 
     threading.Thread(target=watch, daemon=True).start()
+
+
+def _remove_softmax_nan_guards(model):
+    """
+    torch.export writes the softmax of a masked attention as Where(IsNaN(p), 0, p), because a row whose keys
+    are all masked with -inf would be NaN. The masks of transformers use the lowest float instead of -inf, so
+    the guard is never true. It costs a bool and a float tensor of the size of the scores, and the attention
+    slicing of Unity does not fuse it. Remove the guards when no constant of the graph is -inf.
+    Returns the number of removed guards.
+    """
+    import numpy as np
+    import onnx_ir as ir
+
+    for value in model.graph.initializers.values():
+        tensor = value.const_value
+        if tensor is not None and not isinstance(tensor, ir.LazyTensor) and tensor.size <= 1024 and np.isneginf(tensor.numpy()).any():
+            print(f"kept the NaN guards of the softmax: {value.name} is -inf", flush=True)
+            return 0
+    removed = 0
+    for node in list(model.graph):
+        if node.op_type != "Where":
+            continue
+        condition, zero, probabilities = node.inputs
+        isnan, softmax = condition.producer(), probabilities.producer()
+        if isnan is None or isnan.op_type != "IsNaN" or isnan.inputs[0] is not probabilities or softmax is None or softmax.op_type != "Softmax":
+            continue
+        zero = ir.convenience.get_const_tensor(zero)
+        if zero is None or zero.numpy().any():
+            continue
+        ir.convenience.replace_all_uses_with(node.outputs[0], probabilities)
+        model.graph.remove(node, safe=True)
+        if not condition.uses():
+            model.graph.remove(isnan, safe=True)
+        removed += 1
+    return removed
 
 
 def _add_layer_norm_biases(model):
