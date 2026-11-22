@@ -141,6 +141,19 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// Runs the attention of the model with a flash attention kernel, as <see cref="Attention.UseFlashAttention"/>
+        /// does. The model moves to the GPU again when it next runs.
+        /// </summary>
+        internal void UseFlashAttention() {
+            MoveToCpu();
+            if (_file != null) {
+                _file.UseFlashAttention();
+            } else {
+                Attention.UseFlashAttention(_model);
+            }
+        }
+
+        /// <summary>
         /// Slices the attention of the model, as <see cref="Attention.Slice"/> does. The model moves to the GPU again
         /// when it next runs.
         /// </summary>

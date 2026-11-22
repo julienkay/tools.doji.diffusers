@@ -595,6 +595,18 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// Computes each attention of the models in one GPU kernel that keeps the attention scores out of memory, like
+        /// flash attention or diffusers' memory-efficient attention backends. The image is the same, apart from
+        /// rounding. Attentions the kernel does not support, and other backends than
+        /// <see cref="BackendType.GPUCompute"/>, use attention slicing.
+        /// </summary>
+        public void EnableFlashAttention() {
+            foreach (ModelRunner model in Models) {
+                model.UseFlashAttention();
+            }
+        }
+
+        /// <summary>
         /// Streams the weights of each model to the GPU layer by layer while it runs, like diffusers'
         /// <c>enable_sequential_cpu_offload</c>, and keeps one model on the GPU at a time, as
         /// <see cref="EnableModelCpuOffload"/> does. The GPU then holds the weights of a few layers at a time, which

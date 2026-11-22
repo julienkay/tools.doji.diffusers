@@ -85,6 +85,25 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         /// <summary>
+        /// The flash attention kernel computes the softmax of each row in tiles, which must give the same image.
+        /// </summary>
+        [Test]
+        public void FlashAttention_GivesTheSameImage() {
+            using var pipeline = DiffusionPipeline.FromPretrained(Model);
+            pipeline.EnableFlashAttention();
+            using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+            Tensor<float> image = pipeline.Generate(new Parameters() {
+                Prompt = TinyModels.Prompt,
+                Width = Size,
+                Height = Size,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                Latents = latents,
+            });
+            TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-4f, "image with flash attention");
+        }
+
+        /// <summary>
         /// A second run of the same pipeline must not depend on tensors the first run freed.
         /// </summary>
         [Test]
