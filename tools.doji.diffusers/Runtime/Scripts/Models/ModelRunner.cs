@@ -141,6 +141,19 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// Slices the attention of the model, as <see cref="Attention.Slice"/> does. The model moves to the GPU again
+        /// when it next runs.
+        /// </summary>
+        internal void SliceAttention(long maxScoreBytes) {
+            MoveToCpu();
+            if (_file != null) {
+                _file.SliceAttention(maxScoreBytes);
+            } else {
+                Attention.Slice(_model, maxScoreBytes);
+            }
+        }
+
+        /// <summary>
         /// Frees the GPU memory of the model. A model in memory moves its weights to RAM first.
         /// </summary>
         internal void MoveToCpu() {

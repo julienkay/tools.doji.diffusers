@@ -66,6 +66,25 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         /// <summary>
+        /// Slices of one query compute each attention row by row, which must give the same image.
+        /// </summary>
+        [Test]
+        public void AttentionSlicing_GivesTheSameImage() {
+            using var pipeline = DiffusionPipeline.FromPretrained(Model);
+            pipeline.EnableAttentionSlicing(maxScoreBytes: 1);
+            using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+            Tensor<float> image = pipeline.Generate(new Parameters() {
+                Prompt = TinyModels.Prompt,
+                Width = Size,
+                Height = Size,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                Latents = latents,
+            });
+            TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-4f, "image with attention slicing");
+        }
+
+        /// <summary>
         /// A second run of the same pipeline must not depend on tensors the first run freed.
         /// </summary>
         [Test]

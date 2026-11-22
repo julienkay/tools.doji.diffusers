@@ -583,6 +583,18 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// Computes each attention of the models for a few queries at a time, like diffusers'
+        /// <c>enable_attention_slicing</c>, so an attention never holds the scores of all queries. The image is the
+        /// same. This lowers the GPU memory of large images, where the attention scores need the most.
+        /// </summary>
+        /// <param name="maxScoreBytes">The bytes of attention scores to compute at a time.</param>
+        public void EnableAttentionSlicing(long maxScoreBytes = Attention.DefaultSliceBytes) {
+            foreach (ModelRunner model in Models) {
+                model.SliceAttention(maxScoreBytes);
+            }
+        }
+
+        /// <summary>
         /// Streams the weights of each model to the GPU layer by layer while it runs, like diffusers'
         /// <c>enable_sequential_cpu_offload</c>, and keeps one model on the GPU at a time, as
         /// <see cref="EnableModelCpuOffload"/> does. The GPU then holds the weights of a few layers at a time, which

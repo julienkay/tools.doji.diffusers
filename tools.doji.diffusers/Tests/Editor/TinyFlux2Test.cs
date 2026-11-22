@@ -146,6 +146,22 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         [Test]
+        public void AttentionSlicing_GivesTheSameImage() {
+            using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
+            pipeline.EnableAttentionSlicing(maxScoreBytes: 1);
+            using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+            Tensor<float> image = pipeline.Generate(new Parameters() {
+                Prompt = TinyModels.Prompt,
+                Width = Size,
+                Height = Size,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                Latents = latents,
+            });
+            TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-4f, "image with attention slicing");
+        }
+
+        [Test]
         public void VaeTiling_GivesAnImageOfTheSameShape() {
             using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
             pipeline.VaeDecoder.UseTiling = true;
