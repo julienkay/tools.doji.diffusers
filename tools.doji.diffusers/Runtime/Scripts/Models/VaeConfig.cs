@@ -31,6 +31,12 @@ namespace Doji.AI.Diffusers {
         [JsonProperty("out_channels")]
         public int OutChannels { get; set; }
 
+        /// <summary>
+        /// The size of the patches that the decoder's input packs into its channels (FLUX.2), or null.
+        /// </summary>
+        [JsonProperty("patch_size")]
+        public int[] PatchSize { get; set; }
+
         [JsonProperty("sample_size")]
         public int SampleSize { get; set; }
 

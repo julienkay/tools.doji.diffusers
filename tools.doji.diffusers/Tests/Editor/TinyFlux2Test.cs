@@ -145,6 +145,24 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_image_slice"), slice, 1e-3f, "image slice");
         }
 
+        [Test]
+        public void VaeTiling_GivesAnImageOfTheSameShape() {
+            using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
+            pipeline.VaeDecoder.UseTiling = true;
+            pipeline.VaeDecoder.TileSize = Size / 2;
+            using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+            Tensor<float> image = pipeline.Generate(new Parameters() {
+                Prompt = TinyModels.Prompt,
+                Width = Size,
+                Height = Size,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                Latents = latents,
+            });
+            Assert.AreEqual(_imageShape, image.shape);
+            Assert.That(image.DownloadToArray(), Has.All.Matches<float>(v => !float.IsNaN(v)));
+        }
+
         [TestCase(false, false)]
         [TestCase(false, true)]
         [TestCase(true, false)]
