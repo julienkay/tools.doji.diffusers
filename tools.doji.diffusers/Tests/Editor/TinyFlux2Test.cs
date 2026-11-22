@@ -148,7 +148,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         [Test]
         public void ModelOffload_GivesTheSameImageEachRun() {
             using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
-            pipeline.EnableModelOffload();
+            pipeline.EnableModelCpuOffload();
             for (int run = 0; run < 2; run++) {
                 using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
                 Tensor<float> image = pipeline.Generate(new Parameters() {

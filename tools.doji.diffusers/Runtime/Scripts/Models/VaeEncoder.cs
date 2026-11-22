@@ -54,7 +54,8 @@ namespace Doji.AI.Diffusers {
         /// Loads the VAE encoder of a diffusion model through AI Model Hub.
         /// </summary>
         internal static Task<VaeEncoder> FromPretrainedAsync(ModelRepository files, BackendType backend) {
-            return IModel<VaeConfig>.FromPretrainedAsync<VaeEncoder>(files, "vae_encoder", backend);
+            // The encoder changes its model to output the latent mean, so it needs the weights in memory.
+            return IModel<VaeConfig>.FromPretrainedAsync<VaeEncoder>(files, "vae_encoder", backend, inMemory: true);
         }
     }
 }

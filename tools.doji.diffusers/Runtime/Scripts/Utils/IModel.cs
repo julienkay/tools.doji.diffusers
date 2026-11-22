@@ -19,10 +19,13 @@ namespace Doji.AI.Diffusers {
 
         /// <summary>
         /// Loads the model of a pipeline part, for example <c>unet</c>, and its optional config file through AI Model Hub.
+        /// Its weights stay in its file until a worker needs them, unless <paramref name="inMemory"/> is set for a part
+        /// that changes its model.
         /// </summary>
-        internal static async Task<C> FromPretrainedAsync<C>(ModelRepository files, string part, BackendType backend) where C : IModel<T> {
+        internal static async Task<C> FromPretrainedAsync<C>(ModelRepository files, string part, BackendType backend, bool inMemory = false) where C : IModel<T> {
             Config config = await files.ReadOptionalJsonAsync<Config>($"{part}/config.json");
-            Model model = await files.LoadModelAsync($"{part}/model.onnx");
+            string repoPath = $"{part}/model.onnx";
+            Model model = inMemory ? await files.LoadModelAsync(repoPath) : await files.LoadModelFromFileAsync(repoPath);
             return FromConfig<C>(config, model, backend);
         }
     }

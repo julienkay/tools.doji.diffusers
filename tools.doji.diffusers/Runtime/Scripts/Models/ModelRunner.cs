@@ -19,8 +19,7 @@ namespace Doji.AI.Diffusers {
             get {
                 if (_worker == null) {
                     Offload?.MoveToGpu(this);
-                    // An offloaded model keeps its weights in RAM too, so moving it back to RAM is free.
-                    _worker = Offload != null ? new Worker(Model, _backend) : WorkerUtils.CreateWorkerWithWeightsOnGpu(Model, _backend);
+                    _worker = CreateWorker();
                 }
                 return _worker;
             }
@@ -41,8 +40,7 @@ namespace Doji.AI.Diffusers {
         protected ModelRunner(Model model, BackendType backend, int layersPerFrame) {
             Model = model ?? throw new ArgumentNullException(nameof(model));
             _backend = backend;
-            // Frees the CPU copy of the weights on the GPU, so a pipeline does not hold its models in RAM.
-            _worker = WorkerUtils.CreateWorkerWithWeightsOnGpu(Model, backend);
+            _worker = CreateWorker();
             _layersPerFrame = layersPerFrame;
         }
 
@@ -77,10 +75,29 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
-        /// Moves the weights of the model from the GPU to RAM and frees the worker's GPU memory.
+        /// Creates a worker whose weights are only on the GPU. A model loaded from a file reads them from the file. An
+        /// offloaded model in memory keeps them in RAM too, so it can create a worker again.
+        /// </summary>
+        private Worker CreateWorker() {
+            if (SentisFileLoader.IsFromFile(Model)) {
+                return SentisFileLoader.CreateWorker(Model, _backend);
+            }
+            return Offload != null ? new Worker(Model, _backend) : WorkerUtils.CreateWorkerWithWeightsOnGpu(Model, _backend);
+        }
+
+        /// <summary>
+        /// Frees the GPU memory of the model. A model in memory moves its weights to RAM; a model loaded from a file
+        /// reads them from the file again.
         /// </summary>
         internal void MoveToCpu() {
-            _worker?.DisposeAndMoveWeightsToCpu();
+            if (_worker == null) {
+                return;
+            }
+            if (SentisFileLoader.IsFromFile(Model)) {
+                _worker.Dispose();
+            } else {
+                _worker.DisposeAndMoveWeightsToCpu();
+            }
             _worker = null;
         }
 

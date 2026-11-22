@@ -90,6 +90,19 @@ namespace Doji.AI.Diffusers {
                 : _repo.LoadModelAsync(repoPath, _progress, _cancellationToken);
         }
 
+        /// <summary>
+        /// Loads a model whose weights stay in its file until a worker needs them, so they are never in RAM. On the
+        /// Web, where a bundled model is not a file, it loads the whole model.
+        /// </summary>
+        public async Task<Model> LoadModelFromFileAsync(string repoPath) {
+            if (UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WebGLPlayer) {
+                return await LoadModelAsync(repoPath);
+            }
+            _cancellationToken.ThrowIfCancellationRequested();
+            string path = _sync ? _repo.GetModelPath(repoPath) : await _repo.GetModelPathAsync(repoPath, _progress, _cancellationToken);
+            return SentisFileLoader.Load(path);
+        }
+
         private static Exception NotDeclared(string modelId, Exception inner) {
             return new FileNotFoundException(
                 $"tools.doji.diffusers could not find the diffusion model '{modelId}'. " +
