@@ -582,6 +582,22 @@ namespace Doji.AI.Diffusers {
             }
         }
 
+        /// <summary>
+        /// Streams the weights of each model to the GPU layer by layer while it runs, like diffusers'
+        /// <c>enable_sequential_cpu_offload</c>, and keeps one model on the GPU at a time, as
+        /// <see cref="EnableModelCpuOffload"/> does. The GPU then holds the weights of a few layers at a time, which
+        /// needs the least GPU memory, but each run moves all weights of the model to the GPU again.
+        /// </summary>
+        /// <param name="keepInRam">Whether the weights of the models that <c>FromPretrained</c> loaded stay in RAM,
+        /// which makes a run faster. Otherwise each run reads them from the file. A model created from a
+        /// <see cref="Model"/> moves to the GPU as a whole, and always keeps its weights in RAM.</param>
+        public void EnableSequentialCpuOffload(bool keepInRam = false) {
+            var offload = new ModelOffload();
+            foreach (ModelRunner model in Models) {
+                model.EnableSequentialOffload(offload, keepInRam);
+            }
+        }
+
         public virtual void Dispose() {
             VaeEncoder?.Dispose();
             VaeDecoder?.Dispose();

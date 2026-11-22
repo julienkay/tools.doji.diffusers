@@ -145,10 +145,17 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_image_slice"), slice, 1e-3f, "image slice");
         }
 
-        [Test]
-        public void ModelOffload_GivesTheSameImageEachRun() {
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void Offload_GivesTheSameImageEachRun(bool sequential, bool keepInRam) {
             using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
-            pipeline.EnableModelCpuOffload();
+            if (sequential) {
+                pipeline.EnableSequentialCpuOffload(keepInRam);
+            } else {
+                pipeline.EnableModelCpuOffload(keepInRam);
+            }
             for (int run = 0; run < 2; run++) {
                 using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
                 Tensor<float> image = pipeline.Generate(new Parameters() {

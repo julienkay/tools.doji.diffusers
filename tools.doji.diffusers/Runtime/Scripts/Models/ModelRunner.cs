@@ -25,7 +25,8 @@ namespace Doji.AI.Diffusers {
         protected IReadOnlyList<Model.Output> Outputs => _file?.Outputs ?? _model.outputs;
 
         /// <summary>
-        /// The worker of the model. With <see cref="Offload"/>, getting it moves the model to the GPU.
+        /// The worker of the model, created when it is first needed, so that the weights go to the GPU only when the
+        /// model runs. With <see cref="Offload"/>, getting it moves the model to the GPU.
         /// </summary>
         protected Worker Worker {
             get {
@@ -38,6 +39,12 @@ namespace Doji.AI.Diffusers {
         }
         private Worker _worker;
         private readonly BackendType _backend;
+
+        /// <summary>
+        /// The worker that streams the weights of a model in a file to the GPU, or null.
+        /// </summary>
+        private ModelFile.StreamingWorker _streaming;
+        private bool _streamWeights;
 
         /// <summary>
         /// Keeps one model of a pipeline on the GPU at a time, or null to keep this model on the GPU.
@@ -53,7 +60,6 @@ namespace Doji.AI.Diffusers {
             _model = model ?? throw new ArgumentNullException(nameof(model));
             _backend = backend;
             _layersPerFrame = layersPerFrame;
-            _worker = CreateWorker();
         }
 
         /// <summary>
@@ -63,7 +69,6 @@ namespace Doji.AI.Diffusers {
             _file = file ?? throw new ArgumentNullException(nameof(file));
             _backend = backend;
             _layersPerFrame = layersPerFrame;
-            _worker = CreateWorker();
         }
 
         /// <summary>
@@ -71,7 +76,8 @@ namespace Doji.AI.Diffusers {
         /// With <paramref name="sync"/>, the returned task is complete when this method returns.
         /// </summary>
         protected async Task RunAsync(bool sync) {
-            IEnumerator schedule = Worker.ScheduleIterable();
+            Worker worker = Worker;
+            IEnumerator schedule = _streaming?.ScheduleIterable() ?? worker.ScheduleIterable();
             int i = 0;
             while (schedule.MoveNext()) {
                 if (!sync && ++i % _layersPerFrame == 0) {
@@ -101,6 +107,10 @@ namespace Doji.AI.Diffusers {
         /// copy in RAM. An offloaded model in memory keeps them in RAM too, so it can create a worker again.
         /// </summary>
         private Worker CreateWorker() {
+            if (_file != null && _streamWeights) {
+                _streaming = _file.CreateStreamingWorker();
+                return _streaming.Worker;
+            }
             if (_file != null) {
                 return _file.CreateWorker(_backend);
             }
@@ -114,9 +124,20 @@ namespace Doji.AI.Diffusers {
         internal void EnableOffload(ModelOffload offload, bool keepInRam) {
             MoveToCpu();
             Offload = offload;
+            _streamWeights = false;
             if (_file != null) {
                 _file.KeepWeightsInMemory = keepInRam;
             }
+        }
+
+        /// <summary>
+        /// Prepares the model for <see cref="ModelOffload"/>, and streams its weights to the GPU layer by layer while
+        /// it runs. A model in memory, or on another backend than <see cref="BackendType.GPUCompute"/>, moves to the
+        /// GPU as a whole.
+        /// </summary>
+        internal void EnableSequentialOffload(ModelOffload offload, bool keepInRam) {
+            EnableOffload(offload, keepInRam);
+            _streamWeights = _file != null && _backend == BackendType.GPUCompute;
         }
 
         /// <summary>
@@ -127,16 +148,25 @@ namespace Doji.AI.Diffusers {
                 return;
             }
             if (_file != null) {
-                _worker.Dispose();
+                DisposeWorker();
             } else {
                 _worker.DisposeAndMoveWeightsToCpu();
+                _worker = null;
             }
+        }
+
+        private void DisposeWorker() {
+            if (_streaming != null) {
+                _streaming.Dispose();
+            } else {
+                _worker?.Dispose();
+            }
+            _streaming = null;
             _worker = null;
         }
 
         public virtual void Dispose() {
-            _worker?.Dispose();
-            _worker = null;
+            DisposeWorker();
             _file?.Dispose();
         }
     }
