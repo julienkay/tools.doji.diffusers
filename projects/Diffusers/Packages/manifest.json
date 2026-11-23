@@ -6,7 +6,7 @@
     "tools.doji.model-hub": "file:../../../../tools.doji.model-hub/tools.doji.model-hub",
     "tools.doji.onnx-model-loader": "file:../../../../tools.doji.onnx-model-loader/tools.doji.onnx-model-loader",
     "tools.doji.pngcs": "file:../../../../tools.doji.pngcs/tools.doji.pngcs",
-    "tools.doji.sentencepiece": "file:../../../../tools.doji.sentencepiece/tools.doji.sentencepiece",
+    "tools.doji.tokenizers": "file:../../../../tools.doji.tokenizers/tools.doji.tokenizers",
     "tools.doji.sentis-utils": "file:../../../../tools.doji.sentis-utils/tools.doji.sentis-utils",
     "tools.doji.transformers": "file:../../../../tools.doji.transformers/tools.doji.transformers",
     "com.unity.ide.visualstudio": "2.0.26",
