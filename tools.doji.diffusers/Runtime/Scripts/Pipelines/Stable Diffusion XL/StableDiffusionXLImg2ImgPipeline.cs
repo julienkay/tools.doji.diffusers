@@ -16,11 +16,11 @@ namespace Doji.AI.Diffusers {
             VaeEncoder vaeEncoder,
             VaeDecoder vaeDecoder,
             TextEncoder textEncoder,
-            ClipTokenizer tokenizer,
+            CLIPTokenizer tokenizer,
             Scheduler scheduler,
             Unet unet,
             TextEncoder textEncoder2,
-            ClipTokenizer tokenizer2,
+            CLIPTokenizer tokenizer2,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, backend, vaeEncoder) { }
 
         public override Parameters GetDefaultParameters() {

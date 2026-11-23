@@ -56,11 +56,12 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads the CLIP tokenizer in the folder <paramref name="part"/>, for example <c>tokenizer_2</c>.
         /// </summary>
-        internal static async Task<ClipTokenizer> LoadTokenizerAsync(ModelRepository files, string part = "tokenizer") {
-            var vocab = await files.ReadJsonAsync<Vocab>($"{part}/vocab.json");
-            var merges = await files.ReadTextAsync($"{part}/merges.txt");
-            var tokenizerConfig = await files.ReadJsonAsync<TokenizerConfig>($"{part}/tokenizer_config.json");
-            return new ClipTokenizer(vocab, merges, tokenizerConfig);
+        internal static async Task<CLIPTokenizer> LoadTokenizerAsync(ModelRepository files, string part = "tokenizer") {
+            var config = TokenizerConfig.Deserialize(await files.ReadTextAsync($"{part}/tokenizer_config.json"));
+            if (files.Has($"{part}/tokenizer.json")) {
+                return CLIPTokenizer.FromTokenizerJson(await files.ReadTextAsync($"{part}/tokenizer.json"), config);
+            }
+            return new CLIPTokenizer(await files.ReadTextAsync($"{part}/vocab.json"), await files.ReadTextAsync($"{part}/merges.txt"), config);
         }
 
         internal static Task<TextEncoder> LoadTextEncoderAsync(ModelRepository files, BackendType backend, string part = "text_encoder") {

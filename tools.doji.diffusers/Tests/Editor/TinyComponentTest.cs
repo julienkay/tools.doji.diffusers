@@ -22,7 +22,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         private const BackendType Backend = BackendType.GPUCompute;
 
         private int[] EncodePrompt() {
-            ClipTokenizer tokenizer = SyncTask.Run(LoadTokenizerAsync(ModelRepository.Open(Model)));
+            CLIPTokenizer tokenizer = SyncTask.Run(LoadTokenizerAsync(ModelRepository.Open(Model)));
             return tokenizer.Encode(
                 TinyModels.Prompt,
                 padding: Padding.MaxLength,

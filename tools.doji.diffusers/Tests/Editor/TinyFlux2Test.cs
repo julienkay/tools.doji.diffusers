@@ -1,3 +1,4 @@
+using Doji.AI.Transformers;
 using NUnit.Framework;
 using System.Collections.Generic;
 using System.Linq;
@@ -63,15 +64,16 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [Test]
         public void Tokenizer_MatchesTransformers([NUnit.Framework.Range(0, 5)] int text) {
-            CollectionAssert.AreEqual(Ints($"qwen2_tokenizer_{text}"), _pipeline.Tokenizer.Encode(TokenizerTexts[text]));
+            CollectionAssert.AreEqual(Ints($"qwen2_tokenizer_{text}"), _pipeline.Tokenizer.Encode(TokenizerTexts[text]).InputIds);
         }
 
         [Test]
         public void Tokenizer_PadsTheChatPromptLikeThePipeline() {
             string chat = $"<|im_start|>user\n{TinyModels.Prompt}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
-            var (ids, mask) = _pipeline.Tokenizer.Encode(chat, Flux2KleinPipeline.MaxSequenceLength);
-            CollectionAssert.AreEqual(Ints($"{Prefix}_prompt_input_ids"), ids);
-            CollectionAssert.AreEqual(Ints($"{Prefix}_prompt_attention_mask"), mask);
+            var encoding = _pipeline.Tokenizer.Encode(chat, padding: Padding.MaxLength, truncation: Truncation.LongestFirst,
+                maxLength: Flux2KleinPipeline.MaxSequenceLength);
+            CollectionAssert.AreEqual(Ints($"{Prefix}_prompt_input_ids"), encoding.InputIds);
+            CollectionAssert.AreEqual(Ints($"{Prefix}_prompt_attention_mask"), encoding.AttentionMask);
         }
 
         [Test]

@@ -21,7 +21,7 @@ namespace Doji.AI.Diffusers {
 
         public VaeEncoder VaeEncoder { get; protected set; }
         public VaeDecoder VaeDecoder { get; protected set; }
-        public ClipTokenizer Tokenizer { get; protected set; }
+        public CLIPTokenizer Tokenizer { get; protected set; }
         public TextEncoder TextEncoder { get; protected set; }
         public Scheduler Scheduler { get; protected set; }
         public Unet Unet { get; protected set; }
@@ -84,7 +84,7 @@ namespace Doji.AI.Diffusers {
         public DiffusionPipeline(
             VaeDecoder vaeDecoder,
             TextEncoder textEncoder,
-            ClipTokenizer tokenizer,
+            CLIPTokenizer tokenizer,
             Scheduler scheduler,
             Unet unet,
             BackendType backend,
@@ -523,7 +523,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Tokenizes a prompt to the maximum length of the tokenizer, and warns if that truncates it.
         /// </summary>
-        private protected Tensor<int> TokenizePrompt(ClipTokenizer tokenizer, Input prompt) {
+        private protected Tensor<int> TokenizePrompt(CLIPTokenizer tokenizer, Input prompt) {
             Tensor<int> ids = Tokenize(tokenizer, prompt, tokenizer.ModelMaxLength);
             int untruncatedLength = tokenizer.Encode(text: prompt, padding: Padding.Longest).InputIds.Count();
             if (untruncatedLength > ids.shape.length) {
@@ -536,7 +536,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Tokenizes text into token ids of shape (batch, <paramref name="maxLength"/>), padded and truncated to that length.
         /// </summary>
-        private protected Tensor<int> Tokenize(ClipTokenizer tokenizer, Input text, int maxLength) {
+        private protected Tensor<int> Tokenize(CLIPTokenizer tokenizer, Input text, int maxLength) {
             int[] ids = tokenizer.Encode(text, padding: Padding.MaxLength, maxLength: maxLength, truncation: Truncation.LongestFirst)
                 .InputIds.ToArray();
             return _ops.NewTensor(new TensorShape(ids.Length / maxLength, maxLength), ids);

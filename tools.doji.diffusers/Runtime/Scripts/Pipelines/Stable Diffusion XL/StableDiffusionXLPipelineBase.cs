@@ -17,24 +17,24 @@ namespace Doji.AI.Diffusers {
             protected set { _config = value as StableDiffusionXLPipelineConfig; }
         }
 
-        public ClipTokenizer Tokenizer2 { get; }
+        public CLIPTokenizer Tokenizer2 { get; }
         public TextEncoder TextEncoder2 { get; }
 
         /// <summary>
         /// The tokenizers and text encoders that encode the prompt. A refiner has only the second ones.
         /// </summary>
-        public List<(ClipTokenizer Tokenizer, TextEncoder TextEncoder)> Encoders => Tokenizer != null && TextEncoder != null
+        public List<(CLIPTokenizer Tokenizer, TextEncoder TextEncoder)> Encoders => Tokenizer != null && TextEncoder != null
             ? new() { (Tokenizer, TextEncoder), (Tokenizer2, TextEncoder2) }
             : new() { (Tokenizer2, TextEncoder2) };
 
         protected StableDiffusionXLPipelineBase(
             VaeDecoder vaeDecoder,
             TextEncoder textEncoder,
-            ClipTokenizer tokenizer,
+            CLIPTokenizer tokenizer,
             Scheduler scheduler,
             Unet unet,
             TextEncoder textEncoder2,
-            ClipTokenizer tokenizer2,
+            CLIPTokenizer tokenizer2,
             BackendType backend,
             VaeEncoder vaeEncoder = null) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend, vaeEncoder)
         {

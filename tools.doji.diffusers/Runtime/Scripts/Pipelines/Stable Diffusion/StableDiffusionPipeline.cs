@@ -15,7 +15,7 @@ namespace Doji.AI.Diffusers {
         public StableDiffusionPipeline(
             VaeDecoder vaeDecoder,
             TextEncoder textEncoder,
-            ClipTokenizer tokenizer,
+            CLIPTokenizer tokenizer,
             Scheduler scheduler,
             Unet unet,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend) { }

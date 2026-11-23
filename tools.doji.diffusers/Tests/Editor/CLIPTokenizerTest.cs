@@ -12,7 +12,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     /// </summary>
     public class CLIPTokenizerTest {
 
-        private static ClipTokenizer GetTokenizer() {
+        private static CLIPTokenizer GetTokenizer() {
             return SyncTask.Run(LoadTokenizerAsync(ModelRepository.Open(TinyModels.SD)));
         }
 
@@ -21,7 +21,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         /// </summary>
         [Test]
         public void TestCLIPEncodeSimple() {
-            ClipTokenizer tokenizer = GetTokenizer();
+            CLIPTokenizer tokenizer = GetTokenizer();
             var inputIds = tokenizer.Encode(TinyModels.Prompt).InputIds;
             var expected = new List<int>() { 0, 197, 81, 568, 676, 80, 209, 197, 84, 546, 453, 367, 201, 70, 922, 197, 67, 413, 72, 374, 1 };
             CollectionAssert.AreEqual(expected, inputIds);
@@ -29,7 +29,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [Test]
         public void TestCLIPTokenize() {
-            ClipTokenizer tokenizer = GetTokenizer();
+            CLIPTokenizer tokenizer = GetTokenizer();
             List<string> tokens = tokenizer.Tokenize(TinyModels.Prompt);
             var expected = new List<string>() {
                 "a</w>", "p", "ain", "ting</w>", "o", "f</w>", "a</w>", "s", "qu", "ir", "re", "l</w>",
@@ -43,7 +43,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         /// </summary>
         [Test]
         public void TestCLIPEncodeEmpty() {
-            ClipTokenizer tokenizer = GetTokenizer();
+            CLIPTokenizer tokenizer = GetTokenizer();
             var inputIds = tokenizer.Encode(
                 "",
                 padding: Padding.MaxLength,

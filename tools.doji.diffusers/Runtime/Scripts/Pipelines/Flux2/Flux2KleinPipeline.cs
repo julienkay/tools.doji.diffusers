@@ -139,8 +139,11 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         private async Task<Tensor<float>> EncodePromptAsync(string text, bool sync) {
             string chat = $"<|im_start|>user\n{text}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
-            var (ids, mask) = Tokenizer.Encode(chat, MaxSequenceLength);
-            if (Tokenizer.Encode(chat).Length > MaxSequenceLength) {
+            var encoding = Tokenizer.Encode(chat, padding: Padding.MaxLength, truncation: Truncation.LongestFirst,
+                maxLength: MaxSequenceLength, returnAttentionMask: true);
+            int[] ids = encoding.InputIds.ToArray();
+            int[] mask = encoding.AttentionMask.ToArray();
+            if (Tokenizer.Encode(chat).InputIds.Count() > MaxSequenceLength) {
                 UnityEngine.Debug.LogWarning($"A part of your input was truncated because the text encoder can only handle {MaxSequenceLength} tokens.");
             }
             var shape = new TensorShape(1, MaxSequenceLength);
@@ -216,7 +219,8 @@ namespace Doji.AI.Diffusers {
 
         internal static Task<Flux2KleinPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
             return DisposeOnFailure(async track => {
-                var tokenizer = new Qwen2Tokenizer(await files.ReadTextAsync("tokenizer/tokenizer.json"), await files.ReadTextAsync("tokenizer/tokenizer_config.json"));
+                var tokenizer = Qwen2Tokenizer.FromTokenizerJson(await files.ReadTextAsync("tokenizer/tokenizer.json"),
+                    TokenizerConfig.Deserialize(await files.ReadTextAsync("tokenizer/tokenizer_config.json")));
                 var scheduler = await Scheduler.FromPretrainedAsync(files, backend); track(scheduler);
                 var vaeDecoder = await VaeDecoder.FromPretrainedAsync(files, backend); track(vaeDecoder);
                 var textEncoder = await LoadTextEncoderAsync(files, backend); track(textEncoder);
