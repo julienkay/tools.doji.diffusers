@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 - `GuidanceRescale` works in all pipelines (`rescale_noise_cfg` of diffusers). Before, the parameter had no effect.
 - `GenerateAsync` for all pipelines, including the SDXL img2img pipeline.
+- `FromPretrained` loads `{part}/model.sentis` when a repository has it instead of `{part}/model.onnx`, so `.sentis` conversions such as `julienkay/FLUX.2-klein-4B-sentis-uint8` load without conversion.
 - `FromPretrained` reads each weight from its file straight to the GPU, so the weights are not in RAM. FLUX.2 [klein] 4B loads in about 6 s instead of 20 s, and its pipeline uses about 1 GB of RAM instead of 5–10 GB.
 - `DiffusionPipeline.EnableModelCpuOffload`, which keeps one model on the GPU at a time, like diffusers' `enable_model_cpu_offload`. FLUX.2 [klein] 4B then needs about 5 GB of GPU memory instead of 12 GB. The models reload from their files, which takes about 5 s per image when the files are in the system's file cache. `EnableModelCpuOffload(keepInRam: true)` keeps the weights in RAM instead, for slow disks.
 - `DiffusionPipeline.EnableSequentialCpuOffload`, like diffusers' `enable_sequential_cpu_offload`: each model streams its weights to the GPU layer by layer while it runs. The denoising steps of FLUX.2 [klein] 4B then need about 2 GB of GPU memory, and an image takes about 18 s instead of 14 s on an RTX 3060. The decoding of the latents needs the most GPU memory.
