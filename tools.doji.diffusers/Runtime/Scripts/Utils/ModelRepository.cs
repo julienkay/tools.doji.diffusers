@@ -65,6 +65,26 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         public bool Has(string repoPath) => _repo.HasFile(repoPath);
 
+        /// <summary>
+        /// The model file of a pipeline part, for example <c>unet</c>: <c>{part}/model.sentis</c>, which loads as it is,
+        /// or <c>{part}/model.onnx</c>, which AI Model Hub converts. The .sentis file wins when the project has both.
+        /// </summary>
+        public string GetModelPath(string part) => GetModelPath(ModelId, part, Has);
+
+        internal static string GetModelPath(string modelId, string part, Func<string, bool> has) {
+            string sentis = $"{part}/model.sentis";
+            if (has(sentis)) {
+                return sentis;
+            }
+            string onnx = $"{part}/model.onnx";
+            if (has(onnx)) {
+                return onnx;
+            }
+            throw new FileNotFoundException(
+                $"The diffusion model '{modelId}' has no {sentis} or {onnx} in this project. " +
+                $"Select one of them in Window > AI Model Hub.", onnx);
+        }
+
         public Task<string> ReadTextAsync(string repoPath) {
             return _sync
                 ? Task.FromResult(_repo.ReadText(repoPath))

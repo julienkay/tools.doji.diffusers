@@ -45,6 +45,11 @@
       "id": "ForserX/sd-controlnet-depth-onnx",
       "revision": "844d7111c70f37d8f38cbaea6018a61dfefa32e0",
       "optional": true
+    },
+    {
+      "id": "julienkay/FLUX.2-klein-4B-sentis-uint8",
+      "revision": "fb3c54acc48b410fbcbfd833cd8991868a3afec2",
+      "optional": true
     }
   ]
 }

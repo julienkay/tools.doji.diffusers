@@ -22,11 +22,11 @@ namespace Doji.AI.Diffusers {
         /// Loads the model of a pipeline part, for example <c>unet</c>, and its optional config file through AI Model Hub.
         /// Its weights stay in its file until a worker needs them, unless <paramref name="inMemory"/> is set for a part
         /// that changes its model. On the Web, where a bundled model is not a file, it loads the whole model.
-        /// The model is <c>{part}/model.sentis</c> when the repository has one, else <c>{part}/model.onnx</c>.
+        /// The model is <c>{part}/model.sentis</c> or <c>{part}/model.onnx</c> (<see cref="ModelRepository.GetModelPath"/>).
         /// </summary>
         internal static async Task<C> FromPretrainedAsync<C>(ModelRepository files, string part, BackendType backend, bool inMemory = false) where C : IModel<T> {
+            string repoPath = files.GetModelPath(part);
             Config config = await files.ReadOptionalJsonAsync<Config>($"{part}/config.json");
-            string repoPath = files.Has($"{part}/model.sentis") ? $"{part}/model.sentis" : $"{part}/model.onnx";
             if (inMemory || UnityEngine.Application.platform == UnityEngine.RuntimePlatform.WebGLPlayer) {
                 return FromConfig<C>(config, await files.LoadModelAsync(repoPath), backend);
             }

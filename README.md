@@ -40,8 +40,9 @@ Models are delivered by [AI Model Hub] (`tools.doji.model-hub`), which is instal
   { "id": "julienkay/sd-turbo", "revision": "3c071e3da77c6e88ec2f174a185ce76ddd801c2a" }
   ```
 
-  Without `files`, AI Model Hub takes every file of the repository, which is right for a diffusers ONNX export. Pin a commit as `revision` for reproducible builds.
-- List `files` only when the repository holds more than the pipeline reads, for example PyTorch weights, `.sentis` copies, or components such as `safety_checker`. The pipelines read `model_index.json`, `scheduler/scheduler_config.json`, the `tokenizer/` files, and the `.onnx` files and configs of `text_encoder`, `unet`, `vae_decoder` and (for img2img) `vae_encoder`; SDXL also `tokenizer_2/` and `text_encoder_2/`.
+  Without `files`, AI Model Hub takes every file of the repository. Pin a commit as `revision` for reproducible builds.
+- Each part of a pipeline, for example `unet`, is `{part}/model.sentis` or `{part}/model.onnx`. Prefer repositories with `.sentis` files, such as [julienkay/FLUX.2-klein-4B-sentis-uint8]: they load as they are. AI Model Hub converts `.onnx` files once, which takes time and memory. When the project has both files of a part, the pipeline loads the `.sentis` file.
+- List `files` only when the repository holds more than the pipeline reads, for example PyTorch weights, both `.onnx` and `.sentis` files, or components such as `safety_checker`. The pipelines read `model_index.json`, `scheduler/scheduler_config.json`, the `tokenizer/` files, and the model files and configs of `text_encoder`, `unet` (FLUX.2: `transformer`), `vae_decoder` and (for img2img) `vae_encoder`; SDXL also `tokenizer_2/` and `text_encoder_2/`.
 - Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say.
 
 Review each model's license on Hugging Face before you use it.
@@ -106,3 +107,4 @@ Some things that might be worked on next are:
 [tools.doji.pngcs]: https://github.com/julienkay/tools.doji.pngcs
 [AI Model Hub]: https://docs.doji-tech.com/tools.doji.model-hub
 [julienkay/sd-turbo]: https://huggingface.co/julienkay/sd-turbo
+[julienkay/FLUX.2-klein-4B-sentis-uint8]: https://huggingface.co/julienkay/FLUX.2-klein-4B-sentis-uint8

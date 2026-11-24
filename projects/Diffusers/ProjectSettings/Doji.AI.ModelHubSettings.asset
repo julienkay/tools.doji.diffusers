@@ -19,5 +19,7 @@ MonoBehaviour:
   _enabledOptionalModels:
   - ownerId: project-settings-manifest
     modelId: julienkay/stable-diffusion-v1-5
+  - ownerId: project-settings-manifest
+    modelId: julienkay/FLUX.2-klein-4B-sentis-uint8
   _optionalFileSelections: []
   _conversionOverrides: []
