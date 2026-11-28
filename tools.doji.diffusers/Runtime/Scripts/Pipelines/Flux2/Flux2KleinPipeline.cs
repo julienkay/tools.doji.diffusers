@@ -209,22 +209,46 @@ namespace Doji.AI.Diffusers {
             Transformer?.Dispose();
         }
 
-        public static new Task<Flux2KleinPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
-            return LoadAsAsync(model, false, backend, progress, cancellationToken, LoadAsync);
+        /// <inheritdoc cref="FromPretrained"/>
+        public static Task<Flux2KleinPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null,
+            CancellationToken cancellationToken = default, Flux2Transformer transformer = null, TextEncoder textEncoder = null) {
+            return LoadAsAsync(model, false, backend, progress, cancellationToken, (files, config, b) => LoadAsync(files, config, b, transformer, textEncoder));
         }
 
-        public static new Flux2KleinPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute) {
-            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+        /// <summary>
+        /// Loads the pipeline through AI Model Hub, as diffusers' <c>from_pretrained</c>.
+        /// </summary>
+        /// <param name="model">The repository of the pipeline, for example <c>julienkay/FLUX.2-klein-4B-sentis-uint8</c>.</param>
+        /// <param name="transformer">A transformer to use instead of the one of <paramref name="model"/>, for example
+        /// from <see cref="Flux2Transformer.FromSingleFile"/>. The repository then needs no <c>transformer</c> files.
+        /// The pipeline disposes it.</param>
+        /// <param name="textEncoder">A text encoder to use instead of the one of <paramref name="model"/>, for example
+        /// from <see cref="TextEncoder.FromSingleFile"/>. The repository then needs no <c>text_encoder</c> files.
+        /// The pipeline disposes it.</param>
+        public static Flux2KleinPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute,
+            Flux2Transformer transformer = null, TextEncoder textEncoder = null) {
+            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, (files, config, b) => LoadAsync(files, config, b, transformer, textEncoder)));
         }
 
         internal static Task<Flux2KleinPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
+            return LoadAsync(files, config, backend, null, null);
+        }
+
+        private static Task<Flux2KleinPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend,
+            Flux2Transformer transformer, TextEncoder textEncoder) {
             return DisposeOnFailure(async track => {
                 var tokenizer = Qwen2Tokenizer.FromTokenizerJson(await files.ReadTextAsync("tokenizer/tokenizer.json"),
                     TokenizerConfig.Deserialize(await files.ReadTextAsync("tokenizer/tokenizer_config.json")));
                 var scheduler = await Scheduler.FromPretrainedAsync(files, backend); track(scheduler);
                 var vaeDecoder = await VaeDecoder.FromPretrainedAsync(files, backend); track(vaeDecoder);
-                var textEncoder = await LoadTextEncoderAsync(files, backend); track(textEncoder);
-                var transformer = await Flux2Transformer.FromPretrainedAsync(files, backend); track(transformer);
+                if (textEncoder == null) {
+                    textEncoder = await LoadTextEncoderAsync(files, backend); track(textEncoder);
+                }
+                // A text encoder from a GGUF file is built for the layers of this pipeline.
+                textEncoder.SetOutLayers((config as Flux2KleinPipelineConfig)?.TextEncoderOutLayers);
+                if (transformer == null) {
+                    transformer = await Flux2Transformer.FromPretrainedAsync(files, backend); track(transformer);
+                }
                 return new Flux2KleinPipeline(vaeDecoder, textEncoder, tokenizer, scheduler, transformer, backend) {
                     ModelId = files.ModelId,
                     Config = config,

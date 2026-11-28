@@ -30,6 +30,13 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public const string Flux2Klein = "julienkay/tiny-flux2-klein-pipe-onnx";
 
         /// <summary>
+        /// GGUF files of FLUX.2 [klein]: the transformer of <see cref="Flux2Klein"/> with the tensor names of Black
+        /// Forest Labs, and a tiny random Qwen3 text encoder with the tensor names of llama.cpp, each in F32 and Q8_0.
+        /// tools/tiny_pipelines/make_tiny_gguf.py makes them.
+        /// </summary>
+        public const string Flux2KleinGguf = "julienkay/tiny-flux2-klein-pipe-gguf";
+
+        /// <summary>
         /// The prompt of the official diffusers tests.
         /// </summary>
         public const string Prompt = "A painting of a squirrel eating a burger";

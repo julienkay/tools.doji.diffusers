@@ -123,6 +123,13 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [Test]
         public void Transformer_MatchesOnnxRuntime() {
+            TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_transformer_output"), RunTransformer(_pipeline.Transformer), 1e-4f, "transformer output");
+        }
+
+        /// <summary>
+        /// The output of <paramref name="transformer"/> on the reference inputs of the first step.
+        /// </summary>
+        internal static float[] RunTransformer(Flux2Transformer transformer) {
             float[] latents = TestUtils.LoadFromFile($"{Prefix}_latents");
             int channels = LatentsShape[1], grid = LatentsShape[2], tokens = grid * grid;
             float[] packed = new float[latents.Length];
@@ -145,8 +152,8 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             using var timestep = new Tensor<float>(new TensorShape(1), TestUtils.LoadFromFile($"{Prefix}_transformer_timestep"));
             using var img = new Tensor<int>(new TensorShape(1, tokens, 4), imgIds);
             using var txt = new Tensor<int>(new TensorShape(1, length, 4), txtIds);
-            Tensor<float> output = SyncTask.Run(_pipeline.Transformer.ExecuteAsync(hiddenStates, promptEmbeds, timestep, img, txt, sync: true));
-            TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_transformer_output"), output.DownloadToArray(), 1e-4f, "transformer output");
+            Tensor<float> output = SyncTask.Run(transformer.ExecuteAsync(hiddenStates, promptEmbeds, timestep, img, txt, sync: true));
+            return output.DownloadToArray();
         }
 
         [Test]

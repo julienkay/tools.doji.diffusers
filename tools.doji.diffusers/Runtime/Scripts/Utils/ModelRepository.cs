@@ -120,6 +120,16 @@ namespace Doji.AI.Diffusers {
                 : _repo.OpenModelAsync(repoPath, _progress, _cancellationToken);
         }
 
+        /// <summary>
+        /// The local path of a file that the package reads itself, for example a GGUF file, downloaded first when needed.
+        /// </summary>
+        public Task<string> GetFilePathAsync(string repoPath) {
+            _cancellationToken.ThrowIfCancellationRequested();
+            return _sync
+                ? Task.FromResult(_repo.GetFilePath(repoPath))
+                : _repo.GetFilePathAsync(repoPath, _progress, _cancellationToken);
+        }
+
         private static Exception NotDeclared(string modelId, Exception inner) {
             return new FileNotFoundException(
                 $"tools.doji.diffusers could not find the diffusion model '{modelId}'. " +

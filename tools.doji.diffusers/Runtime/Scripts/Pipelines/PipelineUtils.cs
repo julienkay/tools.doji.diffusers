@@ -118,7 +118,7 @@ namespace Doji.AI.Diffusers {
             return await LoadAsync(files, img2img, backend);
         }
 
-        private static Task<ModelRepository> OpenAsync(string model, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+        internal static Task<ModelRepository> OpenAsync(string model, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
             return sync ? Task.FromResult(ModelRepository.Open(model)) : ModelRepository.OpenAsync(model, progress, cancellationToken);
         }
 

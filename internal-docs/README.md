@@ -6,5 +6,6 @@ These documents describe how the package works and why, in simple terms: what a 
 |---|---|
 | [pipelines.md](pipelines.md) | How a pipeline is put together: models, schedulers, one code path for sync and async, loading through AI Model Hub |
 | [memory-options.md](memory-options.md) | Model CPU offload, sequential CPU offload, attention slicing, flash attention |
+| [gguf.md](gguf.md) | The FLUX.2 transformer and its text encoder from GGUF files |
 
 The Inference Engine features these build on (ModelFile, StreamingWorker, Attention, ...) are described in `internal-docs/` of `G:\Unity\tools.doji.sentis-utils`.

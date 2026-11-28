@@ -1,3 +1,7 @@
+using Doji.Downloads;
+using Doji.Gguf;
+using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
@@ -64,6 +68,61 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         internal static Task<TextEncoder> FromPretrainedAsync(ModelRepository files, string part, BackendType backend) {
             return IModel<TextEncoderConfig>.FromPretrainedAsync<TextEncoder>(files, part, backend);
+        }
+
+        /// <summary>
+        /// Loads the text encoder of FLUX.2 [klein] from a GGUF file of llama.cpp with its Qwen3 model, for example
+        /// <c>Qwen3-4B-Q8_0.gguf</c> of <c>unsloth/Qwen3-4B-GGUF</c> for FLUX.2 [klein] 4B. Quantized linear weights stay
+        /// quantized on the device. Pass it to <see cref="Flux2KleinPipeline.FromPretrained"/>: the pipeline builds it
+        /// for the <c>text_encoder_out_layers</c> of its <c>model_index.json</c>, and the layers after the last of them
+        /// are never read. Without waiting: works in the Editor and for bundled or already downloaded models on
+        /// Windows, macOS, Linux, and iOS.
+        /// </summary>
+        /// <param name="modelId">The repository of the file, declared in a model-hub-manifest.json.</param>
+        /// <param name="ggufFile">The GGUF file in the repository.</param>
+        public static TextEncoder FromSingleFile(string modelId, string ggufFile, BackendType backend = BackendType.GPUCompute) {
+            return SyncTask.Run(LoadSingleFileAsync(modelId, ggufFile, true, backend, null, default));
+        }
+
+        /// <inheritdoc cref="FromSingleFile"/>
+        /// <remarks>Works on every platform except the Web.</remarks>
+        public static Task<TextEncoder> FromSingleFileAsync(string modelId, string ggufFile, BackendType backend = BackendType.GPUCompute,
+            IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
+            return LoadSingleFileAsync(modelId, ggufFile, false, backend, progress, cancellationToken);
+        }
+
+        private static async Task<TextEncoder> LoadSingleFileAsync(string modelId, string ggufFile, bool sync, BackendType backend,
+            IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+            var files = await DiffusionPipeline.OpenAsync(modelId, sync, progress, cancellationToken);
+            return FromGguf(await files.GetFilePathAsync(ggufFile), backend);
+        }
+
+        /// <summary>
+        /// The FLUX.2 text encoder of the GGUF file at <paramref name="path"/>, built by <see cref="SetOutLayers"/>.
+        /// </summary>
+        internal static TextEncoder FromGguf(string path, BackendType backend) {
+            var file = GgufFile.Open(path);
+            Transformers.LlamaGguf.Config(file); // fails now for a file of another architecture
+            return new TextEncoder(layers => Flux2Gguf.BuildTextEncoder(file, layers), backend);
+        }
+
+        private Func<int[], ModelFile> _build;
+
+        private TextEncoder(Func<int[], ModelFile> build, BackendType backend) : base(backend, layersPerFrame: 100) {
+            Config = new TextEncoderConfig();
+            _build = build;
+        }
+
+        /// <summary>
+        /// Builds a text encoder from <see cref="FromSingleFile"/> for the hidden states of <paramref name="layers"/>,
+        /// the <c>text_encoder_out_layers</c> of the pipeline. Does nothing for a text encoder that has its model.
+        /// </summary>
+        internal void SetOutLayers(int[] layers) {
+            if (_build == null) {
+                return;
+            }
+            SetModelFile(_build(layers ?? throw new InvalidOperationException("The pipeline config has no text_encoder_out_layers.")));
+            _build = null;
         }
     }
 }

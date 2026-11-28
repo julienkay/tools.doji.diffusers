@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `VaeDecoder.UseTiling` and `TileSize`, like diffusers' `enable_tiling`: large latents are decoded in overlapping tiles that are blended. With 512 px tiles, decoding a 1024×1024 FLUX.2 [klein] image needs about 7.4 GB of GPU memory instead of 9.9 GB.
 - A model sends its weights to the GPU when it first runs, not when it is created, so offload enabled after `FromPretrained` lowers the GPU memory from the start.
 - The model runners (`TextEncoder`, `Unet`, `VaeDecoder`, `Flux2Transformer`) take a `ModelFile` of `tools.doji.sentis-utils`. The runner disposes the file.
+- `Flux2Transformer.FromSingleFile` loads the FLUX.2 [klein] transformer from a GGUF file with the tensor names of Black Forest Labs, for example `flux-2-klein-4b-Q8_0.gguf` of `unsloth/FLUX.2-klein-4B-GGUF`, as diffusers' `from_single_file` with a `GGUFQuantizationConfig`. `TextEncoder.FromSingleFile` loads its Qwen3 text encoder from a GGUF file of llama.cpp, for example `Qwen3-4B-Q8_0.gguf` of `unsloth/Qwen3-4B-GGUF`. The pipeline builds the text encoder for the `text_encoder_out_layers` of its `model_index.json`, and the layers after the last of them are not read. Both load through AI Model Hub. Quantized linear weights stay quantized on the GPU. Q8_0 weights do not shift the tone of the image, which the per-tensor uint8 weights of `julienkay/FLUX.2-klein-4B-sentis-uint8` do. Depends on `tools.doji.formats.gguf`.
+- `Flux2KleinPipeline.FromPretrained` and `FromPretrainedAsync` take a `transformer` and a `textEncoder`, as diffusers' `from_pretrained` does. The repository then needs no files of these parts.
 
 ### Changed
 

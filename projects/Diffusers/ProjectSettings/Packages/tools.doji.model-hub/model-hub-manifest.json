@@ -18,6 +18,10 @@
       "revision": "ea0079f6dc1b327ad6674e2d270e02a1cbd87f03"
     },
     {
+      "id": "julienkay/tiny-flux2-klein-pipe-gguf",
+      "revision": "96ca974c03739e3dc8d7f1938a48688323567fa2"
+    },
+    {
       "id": "julienkay/sd-turbo",
       "revision": "3c071e3da77c6e88ec2f174a185ce76ddd801c2a"
     },
@@ -50,6 +54,16 @@
       "id": "julienkay/FLUX.2-klein-4B-sentis-uint8",
       "revision": "fb3c54acc48b410fbcbfd833cd8991868a3afec2",
       "optional": true
+    },
+    {
+      "id": "unsloth/FLUX.2-klein-4B-GGUF",
+      "revision": "a09d5bb51ac4000ccd9643d10e9db3ed14200508",
+      "files": [ { "path": "flux-2-klein-4b-Q8_0.gguf" }, { "path": "flux-2-klein-4b-BF16.gguf" } ]
+    },
+    {
+      "id": "unsloth/Qwen3-4B-GGUF",
+      "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
+      "files": [ { "path": "Qwen3-4B-Q8_0.gguf" } ]
     }
   ]
 }

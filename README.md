@@ -43,6 +43,13 @@ Models are delivered by [AI Model Hub] (`tools.doji.model-hub`), which is instal
   Without `files`, AI Model Hub takes every file of the repository. Pin a commit as `revision` for reproducible builds.
 - Each part of a pipeline, for example `unet`, is `{part}/model.sentis` or `{part}/model.onnx`. Prefer repositories with `.sentis` files, such as [julienkay/FLUX.2-klein-4B-sentis-uint8]: they load as they are. AI Model Hub converts `.onnx` files once, which takes time and memory. When the project has both files of a part, the pipeline loads the `.sentis` file.
 - List `files` only when the repository holds more than the pipeline reads, for example PyTorch weights, both `.onnx` and `.sentis` files, or components such as `safety_checker`. The pipelines read `model_index.json`, `scheduler/scheduler_config.json`, the `tokenizer/` files, and the model files and configs of `text_encoder`, `unet` (FLUX.2: `transformer`), `vae_decoder` and (for img2img) `vae_encoder`; SDXL also `tokenizer_2/` and `text_encoder_2/`.
+- FLUX.2 [klein] also loads its transformer and text encoder from GGUF files, for example the Q8_0 files of `unsloth/FLUX.2-klein-4B-GGUF` and `unsloth/Qwen3-4B-GGUF`. Declare those files in the manifest, then pass the parts to the pipeline. The pipeline repository then needs only `model_index.json`, the scheduler, the tokenizer and the VAE:
+
+  ```csharp
+  var transformer = Flux2Transformer.FromSingleFile("unsloth/FLUX.2-klein-4B-GGUF", "flux-2-klein-4b-Q8_0.gguf");
+  var textEncoder = TextEncoder.FromSingleFile("unsloth/Qwen3-4B-GGUF", "Qwen3-4B-Q8_0.gguf");
+  var pipe = Flux2KleinPipeline.FromPretrained("julienkay/FLUX.2-klein-4B-sentis-uint8", transformer: transformer, textEncoder: textEncoder);
+  ```
 - Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say.
 
 Review each model's license on Hugging Face before you use it.

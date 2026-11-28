@@ -19,7 +19,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// The open file of the model, or null for a model in memory. The runner disposes it.
         /// </summary>
-        private readonly ModelFile _file;
+        private ModelFile _file;
 
         protected IReadOnlyList<Model.Input> Inputs => _file?.Inputs ?? _model.inputs;
         protected IReadOnlyList<Model.Output> Outputs => _file?.Outputs ?? _model.outputs;
@@ -72,6 +72,27 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// A runner whose model file comes later from <see cref="SetModelFile"/>, before anything uses the model.
+        /// </summary>
+        protected ModelRunner(BackendType backend, int layersPerFrame) {
+            _backend = backend;
+            _layersPerFrame = layersPerFrame;
+        }
+
+        /// <summary>
+        /// Sets the model file of a runner made without one. The runner disposes the file.
+        /// </summary>
+        protected void SetModelFile(ModelFile file) {
+            if (_file != null || _model != null) {
+                throw new InvalidOperationException($"This {GetType().Name} has its model already.");
+            }
+            _file = file ?? throw new ArgumentNullException(nameof(file));
+        }
+
+        /// <summary>Whether the runner has its model.</summary>
+        protected bool HasModel => _file != null || _model != null;
+
+        /// <summary>
         /// Runs the model on the inputs that were set on <see cref="Worker"/>.
         /// With <paramref name="sync"/>, the returned task is complete when this method returns.
         /// </summary>
@@ -107,6 +128,9 @@ namespace Doji.AI.Diffusers {
         /// copy in RAM. An offloaded model in memory keeps them in RAM too, so it can create a worker again.
         /// </summary>
         private Worker CreateWorker() {
+            if (!HasModel) {
+                throw new InvalidOperationException($"This {GetType().Name} has no model yet. Pass it to its pipeline, which builds it.");
+            }
             if (_file != null && _streamWeights) {
                 _streaming = _file.CreateStreamingWorker();
                 return _streaming.Worker;
