@@ -50,6 +50,11 @@ Models are delivered by [AI Model Hub] (`tools.doji.model-hub`), which is instal
   var textEncoder = TextEncoder.FromSingleFile("unsloth/Qwen3-4B-GGUF", "Qwen3-4B-Q8_0.gguf");
   var pipe = Flux2KleinPipeline.FromPretrained("julienkay/FLUX.2-klein-4B-sentis-uint8", transformer: transformer, textEncoder: textEncoder);
   ```
+- FLUX.3 [klein] loads from one repository with GGUF and `.safetensors` files, for example `AtomicChat/FLUX-3-Image-Klein-GGUF`. Declare the three files in the manifest:
+  ```csharp
+  var pipe = Flux3KleinPipeline.FromSingleFile("AtomicChat/FLUX-3-Image-Klein-GGUF",
+      "FLUX-3-Image-Klein-Q8_0.gguf", "text_encoders/Qwen3-VL-4B-Instruct-Q8_0.gguf", "vae/ae.safetensors");
+  ```
 - Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say.
 
 Review each model's license on Hugging Face before you use it.
@@ -79,6 +84,7 @@ Some things that might be worked on next are:
   - [x] SD-Turbo
   - [x] SDXL-Turbo
   - [x] FLUX.2 [klein] (txt2img)
+  - [x] FLUX.3 [klein] (txt2img, step-distilled)
   - [ ] LoRA models
 - [ ] more scheduler implementations
   - [x] PNDM

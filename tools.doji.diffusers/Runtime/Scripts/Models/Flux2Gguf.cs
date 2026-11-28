@@ -32,6 +32,9 @@ namespace Doji.AI.Diffusers {
             if (file.Architecture != Architecture) {
                 throw new ArgumentException($"{file.Path} holds a model of architecture '{file.Architecture}', not '{Architecture}'.");
             }
+            if (Flux3Gguf.IsFlux3(file)) {
+                throw new ArgumentException($"{file.Path} holds a FLUX.3 transformer. Load it with {nameof(Flux3Transformer)}.{nameof(Flux3Transformer.FromSingleFile)}.");
+            }
             if (file.ContainsTensor("guidance_in.in_layer.weight")) {
                 throw new NotSupportedException($"{file.Path} has a guidance embedding, which is not supported yet. FLUX.2 [klein] has none.");
             }

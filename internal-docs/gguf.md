@@ -1,4 +1,4 @@
-# FLUX.2 from GGUF files
+# FLUX.2 and FLUX.3 from GGUF files
 
 The FLUX.2 [klein] transformer and its Qwen3 text encoder load straight from the GGUF files of llama.cpp and city96's
 ComfyUI-GGUF, for example `unsloth/FLUX.2-klein-4B-GGUF` and `unsloth/Qwen3-4B-GGUF`. There is no ONNX export and no
@@ -59,11 +59,43 @@ when it is needed, and write down here its names and any change of their order.
 |---|---|---|---|
 | FLUX.2 transformer | `Flux2Gguf.BuildTransformer` | Black Forest Labs | fused QKV split per stream; `final_layer.adaLN_modulation` is (shift, scale) |
 | Qwen3 text encoder | `Flux2Gguf.BuildTextEncoder` with `LlamaGguf.HiddenStates` | llama.cpp (`blk.N.attn_q`, ...) | none |
+| FLUX.3 transformer | `Flux3Gguf.BuildTransformer` | Black Forest Labs, with or without the prefix `model.diffusion_model.` | `ref_time_in` is diffusers' `target_timestep_embedder`; `final_layer.adaLN_modulation` is (shift, scale) |
+| Qwen3-VL text encoder | `Flux3Gguf.BuildTextEncoder` with `LlamaGguf.HiddenStates` | llama.cpp, architecture `qwen3vl` | none |
+| FLUX.2 / FLUX.3 VAE decoder | `Flux2VaeSafetensors.Build` (`.safetensors`, not GGUF) | diffusers or Black Forest Labs (`ae.safetensors`) | BFL's up blocks count from the last; its attention weights are 1x1 convolutions |
+
+## FLUX.3 [klein]
+
+`AtomicChat/FLUX-3-Image-Klein-GGUF` has the transformer and the text encoder as GGUF files and the VAE as
+`vae/ae.safetensors`, in one repository. `Flux3KleinPipeline.FromSingleFile` loads all three from it, with the
+tokenizer from the GGUF metadata of the text encoder:
+
+```csharp
+var pipe = Flux3KleinPipeline.FromSingleFile("AtomicChat/FLUX-3-Image-Klein-GGUF",
+    "FLUX-3-Image-Klein-Q8_0.gguf", "text_encoders/Qwen3-VL-4B-Instruct-Q8_0.gguf", "vae/ae.safetensors");
+```
+
+- The pipeline is diffusers' modular `Flux3DistilledModularPipeline` (there is no classic pipeline class), without the
+  prompt upsampler and reference images. Its defaults are those of the diffusers blocks: 16 steps, a static shift of
+  6.93, the hidden states of layers 4, 8, ..., 32, and the prompt in the Qwen3-VL chat template, right-padded to a
+  multiple of 80 tokens.
+- The transformer is a flow map: each step also gets the timestep it jumps to (the next one, 0 after the last).
+- The positions of the padding are 1, as the transformers version that FLUX.3 was trained with gives them. The
+  attention mask still uses the index of each token, so `LlamaGguf.HiddenStates` takes `positionIds` apart from the
+  mask.
+- Qwen3-VL runs as a text model only: with the same position on all three axes, its multimodal rotary embedding is
+  the plain rotary embedding, and deepstack is not used for text.
+- The VAE is `AutoencoderKLFlux2`, the VAE of FLUX.2. Its `.safetensors` file has no GGUF quantization, so
+  `SafetensorsWeights` reads F32, F16 and BF16 tensors as float32. The graph undoes the batch norm and the 2x2 patches
+  of the latents before the decoder, as the ONNX export of the FLUX.2 VAE does.
+- The 2x2 patches are undone with `PixelShuffle` of sentis-utils, not `Functional.PixelShuffle` of Inference Engine.
+  The latter uses the DCR order of ONNX `DepthToSpace`, not the order of torch's `pixel_shuffle`, and gives a grid of
+  16-pixel squares on the image. The two orders agree when the output has one channel, so the tiny VAE has two latent
+  channels.
 
 ## Differences from diffusers
 
 - diffusers dequantizes each GGUF weight before its matmul. Here, the BlockQuant layers read the blocks directly.
-- Only FLUX.2 [klein] (no guidance embedding) is supported.
+- Only FLUX.2 [klein] (no guidance embedding) and the step-distilled FLUX.3 [klein] are supported.
 
 ## Tests
 
@@ -74,3 +106,9 @@ hold, so the tests check the Q8_0 kernels too. The files are in `julienkay/tiny-
 load them through AI Model Hub with `FromSingleFile`. `tools/tiny_pipelines/make_tiny_gguf.py` writes the files
 (`write <out>`), uploads them (`upload <out>`), and writes the reference data. It checks that its BFL names give the
 weights back through diffusers' own converter.
+
+`TinyFlux3GgufTest` does the same for FLUX.3: a tiny random `Flux3Transformer2DModel` with BFL names, a tiny random
+Qwen3-VL language model with the vocabulary of Qwen3-VL, a tiny random `AutoencoderKLFlux2` with both sets of names,
+and the whole pipeline against the steps of diffusers' modular pipeline, with the Qwen3 tokenizer of the tiny FLUX.2
+pipeline. `tools/tiny_pipelines/make_tiny_flux3_gguf.py` writes the files and the reference data. The files are in
+`julienkay/tiny-flux3-klein-pipe-gguf` (`write <out>`, `upload <out>`).

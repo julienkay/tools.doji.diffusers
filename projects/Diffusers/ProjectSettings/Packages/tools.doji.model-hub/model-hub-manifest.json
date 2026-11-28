@@ -22,6 +22,10 @@
       "revision": "96ca974c03739e3dc8d7f1938a48688323567fa2"
     },
     {
+      "id": "julienkay/tiny-flux3-klein-pipe-gguf",
+      "revision": "a1dcfd315375cce0a55e022d7b241de1f42dcfeb"
+    },
+    {
       "id": "julienkay/sd-turbo",
       "revision": "3c071e3da77c6e88ec2f174a185ce76ddd801c2a"
     },
@@ -64,6 +68,11 @@
       "id": "unsloth/Qwen3-4B-GGUF",
       "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
       "files": [ { "path": "Qwen3-4B-Q8_0.gguf" } ]
+    },
+    {
+      "id": "AtomicChat/FLUX-3-Image-Klein-GGUF",
+      "revision": "b88bc03edf40e24846eaf7270b2ba9c2a9a1637f",
+      "files": [ { "path": "FLUX-3-Image-Klein-Q8_0.gguf" }, { "path": "text_encoders/Qwen3-VL-4B-Instruct-Q8_0.gguf" }, { "path": "vae/ae.safetensors" } ]
     }
   ]
 }

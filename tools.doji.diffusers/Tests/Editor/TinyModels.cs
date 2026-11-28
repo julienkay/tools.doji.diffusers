@@ -35,6 +35,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         /// tools/tiny_pipelines/make_tiny_gguf.py makes them.
         /// </summary>
         public const string Flux2KleinGguf = "julienkay/tiny-flux2-klein-pipe-gguf";
+        public const string Flux3KleinGguf = "julienkay/tiny-flux3-klein-pipe-gguf";
 
         /// <summary>
         /// The prompt of the official diffusers tests.

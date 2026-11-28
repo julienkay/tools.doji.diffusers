@@ -1,5 +1,7 @@
+using Doji.Downloads;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
@@ -188,6 +190,39 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         internal static Task<VaeDecoder> FromPretrainedAsync(ModelRepository files, BackendType backend) {
             return IModel<VaeConfig>.FromPretrainedAsync<VaeDecoder>(files, "vae_decoder", backend);
+        }
+
+        /// <summary>
+        /// Loads the VAE decoder of FLUX.2 and FLUX.3 from a <c>.safetensors</c> file, with the tensor names of
+        /// diffusers' <c>AutoencoderKLFlux2</c> (<c>vae/diffusion_pytorch_model.safetensors</c>) or of Black Forest
+        /// Labs (<c>ae.safetensors</c>), for example <c>vae/ae.safetensors</c> of
+        /// <c>AtomicChat/FLUX-3-Image-Klein-GGUF</c>. Pass it to <see cref="Flux3KleinPipeline.FromSingleFile"/>.
+        /// Without waiting: works in the Editor and for bundled or already downloaded models on Windows, macOS, Linux,
+        /// and iOS.
+        /// </summary>
+        /// <param name="modelId">The repository of the file, declared in a model-hub-manifest.json.</param>
+        /// <param name="file">The <c>.safetensors</c> file in the repository.</param>
+        public static VaeDecoder FromSingleFile(string modelId, string file, BackendType backend = BackendType.GPUCompute) {
+            return SyncTask.Run(LoadSingleFileAsync(modelId, file, true, backend, null, default));
+        }
+
+        /// <inheritdoc cref="FromSingleFile"/>
+        /// <remarks>Works on every platform except the Web.</remarks>
+        public static Task<VaeDecoder> FromSingleFileAsync(string modelId, string file, BackendType backend = BackendType.GPUCompute,
+            IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
+            return LoadSingleFileAsync(modelId, file, false, backend, progress, cancellationToken);
+        }
+
+        private static async Task<VaeDecoder> LoadSingleFileAsync(string modelId, string file, bool sync, BackendType backend,
+            IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+            var files = await DiffusionPipeline.OpenAsync(modelId, sync, progress, cancellationToken);
+            return FromSafetensors(await files.GetFilePathAsync(file), backend);
+        }
+
+        /// <summary>Loads the VAE decoder from the <c>.safetensors</c> file at <paramref name="path"/>.</summary>
+        internal static VaeDecoder FromSafetensors(string path, BackendType backend) {
+            var (model, config) = Flux2VaeSafetensors.Build(path);
+            return new VaeDecoder(model, config, backend);
         }
     }
 }

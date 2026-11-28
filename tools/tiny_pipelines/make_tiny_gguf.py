@@ -99,6 +99,8 @@ def write_gguf(path, metadata, tensors):
             return struct.pack("<I", 8) + string(v)
         if isinstance(v, float):
             return struct.pack("<If", 6, v)
+        if isinstance(v, (list, tuple)):  # an array of int32
+            return struct.pack("<IIQ", 9, 5, len(v)) + b"".join(struct.pack("<i", i) for i in v)
         return struct.pack("<II", 4, v)  # uint32, as llama.cpp writes counts
 
     header = b"GGUF" + struct.pack("<IQQ", 3, len(tensors), len(metadata))

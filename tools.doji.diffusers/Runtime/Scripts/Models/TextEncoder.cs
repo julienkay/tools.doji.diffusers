@@ -53,6 +53,19 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// Encodes the token ids with their attention mask and the positions of their rotary embedding, for encoders
+        /// that take them (Qwen3-VL of FLUX.3).
+        /// </summary>
+        public async Task<ModelOutput> ExecuteAsync(Tensor<int> inputIds, Tensor<int> attentionMask, Tensor<int> positionIds, bool sync = false) {
+            SetInput("input_ids", inputIds);
+            SetInput("attention_mask", attentionMask);
+            SetInput("position_ids", positionIds);
+            await RunAsync(sync);
+            _output.GetOutputs(Outputs, Worker);
+            return _output;
+        }
+
+        /// <summary>
         /// Copies an output of the last run. A negative index counts from the last output.
         /// </summary>
         public Tensor CopyOutput(int index) {
@@ -71,11 +84,13 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
-        /// Loads the text encoder of FLUX.2 [klein] from a GGUF file of llama.cpp with its Qwen3 model, for example
-        /// <c>Qwen3-4B-Q8_0.gguf</c> of <c>unsloth/Qwen3-4B-GGUF</c> for FLUX.2 [klein] 4B. Quantized linear weights stay
-        /// quantized on the device. Pass it to <see cref="Flux2KleinPipeline.FromPretrained"/>: the pipeline builds it
-        /// for the <c>text_encoder_out_layers</c> of its <c>model_index.json</c>, and the layers after the last of them
-        /// are never read. Without waiting: works in the Editor and for bundled or already downloaded models on
+        /// Loads a text encoder from a GGUF file of llama.cpp: the Qwen3 model of FLUX.2 [klein], for example
+        /// <c>Qwen3-4B-Q8_0.gguf</c> of <c>unsloth/Qwen3-4B-GGUF</c> for FLUX.2 [klein] 4B, or the Qwen3-VL language
+        /// model of FLUX.3 [klein], for example <c>text_encoders/Qwen3-VL-4B-Instruct-Q8_0.gguf</c> of
+        /// <c>AtomicChat/FLUX-3-Image-Klein-GGUF</c>. Quantized linear weights stay quantized on the device. Pass it to
+        /// <see cref="Flux2KleinPipeline.FromPretrained"/> or <see cref="Flux3KleinPipeline.FromPretrained"/>: the
+        /// pipeline builds it for its <c>text_encoder_out_layers</c>, and the layers after the last of them are never
+        /// read. Without waiting: works in the Editor and for bundled or already downloaded models on
         /// Windows, macOS, Linux, and iOS.
         /// </summary>
         /// <param name="modelId">The repository of the file, declared in a model-hub-manifest.json.</param>
@@ -98,11 +113,15 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
-        /// The FLUX.2 text encoder of the GGUF file at <paramref name="path"/>, built by <see cref="SetOutLayers"/>.
+        /// The text encoder of the GGUF file at <paramref name="path"/>, built by <see cref="SetOutLayers"/>: FLUX.3's
+        /// for a Qwen3-VL file (<c>qwen3vl</c>), FLUX.2's otherwise.
         /// </summary>
         internal static TextEncoder FromGguf(string path, BackendType backend) {
             var file = GgufFile.Open(path);
             Transformers.LlamaGguf.Config(file); // fails now for a file of another architecture
+            if (file.Architecture == "qwen3vl") {
+                return new TextEncoder(layers => Flux3Gguf.BuildTextEncoder(file, layers), backend);
+            }
             return new TextEncoder(layers => Flux2Gguf.BuildTextEncoder(file, layers), backend);
         }
 
