@@ -145,6 +145,7 @@
         "tools.doji.downloads": "1.0.0",
         "tools.doji.transformers": "0.2.0",
         "tools.doji.formats.gguf": "0.1.0",
+        "tools.doji.formats.safetensors": "0.1.0",
         "tools.doji.sentis-utils": "0.1.1",
         "tools.doji.pngcs": "0.0.0"
       }
@@ -172,6 +173,15 @@
       "depth": 0,
       "source": "local",
       "dependencies": {}
+    },
+    "tools.doji.formats.safetensors": {
+      "version": "file:../../../../tools.doji.formats.safetensors/tools.doji.formats.safetensors",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.burst": "1.8.17",
+        "com.unity.collections": "2.4.3"
+      }
     },
     "tools.doji.model-hub": {
       "version": "file:../../../../tools.doji.model-hub/tools.doji.model-hub",
