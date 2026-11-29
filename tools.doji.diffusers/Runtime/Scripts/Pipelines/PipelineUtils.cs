@@ -1,3 +1,4 @@
+using Doji.AI.ModelHub;
 using Doji.AI.Transformers;
 using Doji.Downloads;
 using System;
@@ -43,9 +44,9 @@ namespace Doji.AI.Diffusers {
     }
 
     /// <summary>
-    /// Loading of pretrained pipelines. All model files come from AI Model Hub (<c>tools.doji.model-hub</c>):
-    /// the model must be listed in a <c>model-hub-manifest.json</c> (for example the project's in
-    /// Project Settings > Doji > AI > AI Model Hub) and downloaded in Window > AI Model Hub.
+    /// Loading of pretrained pipelines. All model files come from AI Model Hub (<c>tools.doji.model-hub</c>).
+    /// In the Editor, a load of files the project lacks opens its load prompt, which adds them to the project
+    /// manifest and downloads them.
     /// </summary>
     public partial class DiffusionPipeline {
 
@@ -114,12 +115,15 @@ namespace Doji.AI.Diffusers {
         }
 
         private static async Task<DiffusionPipeline> LoadAsync(string model, bool img2img, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            ModelRepository files = await OpenAsync(model, sync, progress, cancellationToken);
+            ModelRepository files = await OpenAsync(model, PipelineFiles.Request(model, img2img), sync, progress, cancellationToken);
             return await LoadAsync(files, img2img, backend);
         }
 
-        internal static Task<ModelRepository> OpenAsync(string model, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            return sync ? Task.FromResult(ModelRepository.Open(model)) : ModelRepository.OpenAsync(model, progress, cancellationToken);
+        /// <summary>
+        /// Opens <paramref name="model"/> after AI Model Hub made the files of <paramref name="request"/> available.
+        /// </summary>
+        internal static Task<ModelRepository> OpenAsync(string model, HubRequest request, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+            return sync ? Task.FromResult(ModelRepository.Open(model, request)) : ModelRepository.OpenAsync(model, request, progress, cancellationToken);
         }
 
         internal static async Task<DiffusionPipeline> LoadAsync(ModelRepository files, bool img2img, BackendType backend) {
@@ -140,8 +144,8 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads one pipeline type through <paramref name="load"/>, in sync or async mode.
         /// </summary>
-        internal static async Task<T> LoadAsAsync<T>(string model, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken, Func<ModelRepository, PipelineConfig, BackendType, Task<T>> load) {
-            ModelRepository files = await OpenAsync(model, sync, progress, cancellationToken);
+        internal static async Task<T> LoadAsAsync<T>(HubRequest request, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken, Func<ModelRepository, PipelineConfig, BackendType, Task<T>> load) {
+            ModelRepository files = await OpenAsync(request.RepoId, request, sync, progress, cancellationToken);
             PipelineConfig config = await LoadPipelineConfigAsync(files);
             return await load(files, config, backend);
         }
@@ -172,11 +176,11 @@ namespace Doji.AI.Diffusers {
     public partial class StableDiffusionPipeline {
 
         public static new Task<StableDiffusionPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
-            return LoadAsAsync(model, false, backend, progress, cancellationToken, LoadAsync);
+            return LoadAsAsync(PipelineFiles.Request(model, img2img: false), false, backend, progress, cancellationToken, LoadAsync);
         }
 
         public static new StableDiffusionPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute) {
-            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(PipelineFiles.Request(model, img2img: false), true, backend, null, default, LoadAsync));
         }
 
         internal static Task<StableDiffusionPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
@@ -206,11 +210,11 @@ namespace Doji.AI.Diffusers {
     public partial class StableDiffusionImg2ImgPipeline {
 
         public static new Task<StableDiffusionImg2ImgPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
-            return LoadAsAsync(model, false, backend, progress, cancellationToken, LoadAsync);
+            return LoadAsAsync(PipelineFiles.Request(model, img2img: true), false, backend, progress, cancellationToken, LoadAsync);
         }
 
         public static new StableDiffusionImg2ImgPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute) {
-            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(PipelineFiles.Request(model, img2img: true), true, backend, null, default, LoadAsync));
         }
 
         internal static Task<StableDiffusionImg2ImgPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
@@ -243,11 +247,11 @@ namespace Doji.AI.Diffusers {
     public partial class StableDiffusionXLPipeline {
 
         public static new Task<StableDiffusionXLPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
-            return LoadAsAsync(model, false, backend, progress, cancellationToken, LoadAsync);
+            return LoadAsAsync(PipelineFiles.Request(model, img2img: false), false, backend, progress, cancellationToken, LoadAsync);
         }
 
         public static new StableDiffusionXLPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute) {
-            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(PipelineFiles.Request(model, img2img: false), true, backend, null, default, LoadAsync));
         }
 
         internal static Task<StableDiffusionXLPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
@@ -276,11 +280,11 @@ namespace Doji.AI.Diffusers {
     public partial class StableDiffusionXLImg2ImgPipeline {
 
         public static new Task<StableDiffusionXLImg2ImgPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
-            return LoadAsAsync(model, false, backend, progress, cancellationToken, LoadAsync);
+            return LoadAsAsync(PipelineFiles.Request(model, img2img: true), false, backend, progress, cancellationToken, LoadAsync);
         }
 
         public static new StableDiffusionXLImg2ImgPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute) {
-            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(PipelineFiles.Request(model, img2img: true), true, backend, null, default, LoadAsync));
         }
 
         internal static Task<StableDiffusionXLImg2ImgPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {
@@ -313,11 +317,11 @@ namespace Doji.AI.Diffusers {
     public partial class MarigoldDepthPipeline {
 
         public static new Task<MarigoldDepthPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
-            return LoadAsAsync(model, false, backend, progress, cancellationToken, LoadAsync);
+            return LoadAsAsync(PipelineFiles.Request(model, img2img: false), false, backend, progress, cancellationToken, LoadAsync);
         }
 
         public static new MarigoldDepthPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute) {
-            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, LoadAsync));
+            return SyncTask.Run(LoadAsAsync(PipelineFiles.Request(model, img2img: false), true, backend, null, default, LoadAsync));
         }
 
         internal static Task<MarigoldDepthPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {

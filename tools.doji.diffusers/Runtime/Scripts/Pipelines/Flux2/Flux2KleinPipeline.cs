@@ -1,3 +1,4 @@
+using Doji.AI.ModelHub;
 using Doji.AI.Transformers;
 using Doji.Downloads;
 using Newtonsoft.Json;
@@ -212,7 +213,7 @@ namespace Doji.AI.Diffusers {
         /// <inheritdoc cref="FromPretrained"/>
         public static Task<Flux2KleinPipeline> FromPretrainedAsync(string model, BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null,
             CancellationToken cancellationToken = default, Flux2Transformer transformer = null, TextEncoder textEncoder = null) {
-            return LoadAsAsync(model, false, backend, progress, cancellationToken, (files, config, b) => LoadAsync(files, config, b, transformer, textEncoder));
+            return LoadAsAsync(Request(model, transformer, textEncoder), false, backend, progress, cancellationToken, (files, config, b) => LoadAsync(files, config, b, transformer, textEncoder));
         }
 
         /// <summary>
@@ -227,7 +228,14 @@ namespace Doji.AI.Diffusers {
         /// The pipeline disposes it.</param>
         public static Flux2KleinPipeline FromPretrained(string model, BackendType backend = BackendType.GPUCompute,
             Flux2Transformer transformer = null, TextEncoder textEncoder = null) {
-            return SyncTask.Run(LoadAsAsync(model, true, backend, null, default, (files, config, b) => LoadAsync(files, config, b, transformer, textEncoder)));
+            return SyncTask.Run(LoadAsAsync(Request(model, transformer, textEncoder), true, backend, null, default, (files, config, b) => LoadAsync(files, config, b, transformer, textEncoder)));
+        }
+
+        private static HubRequest Request(string model, Flux2Transformer transformer, TextEncoder textEncoder) {
+            var passed = new System.Collections.Generic.List<string>();
+            if (transformer != null) passed.Add("transformer");
+            if (textEncoder != null) passed.Add("text_encoder");
+            return PipelineFiles.Request(model, false, passed.ToArray());
         }
 
         internal static Task<Flux2KleinPipeline> LoadAsync(ModelRepository files, PipelineConfig config, BackendType backend) {

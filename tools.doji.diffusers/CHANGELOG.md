@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+- In the Editor, a load of a model that the project does not have opens the load prompt of AI Model Hub instead of failing. The prompt offers only the files that the load reads: for a pipeline repository, `model_index.json`, the configs, the tokenizer files and one model file per part, without PyTorch weights, `safety_checker`, parts passed in, or `vae_encoder` for txt2img. For `FromSingleFile`, only the named files. Async loads wait for the download. Sync loads fail at once and load after the download. Before, the load failed, and you added the model to a manifest by hand.
+- `FromPretrained` and `FromPretrainedAsync` take the path of a folder on this device, as diffusers' `from_pretrained(path)` does. The folder needs `.sentis` files.
 - Models are delivered by AI Model Hub (`tools.doji.model-hub`). The package declares no model: list the models in the project's AI Model Hub manifest.
 - Added `FromPretrainedAsync` to all pipelines, `DiffusionPipeline.FromPretrainedImg2ImgAsync`, and `StableDiffusion.FromPretrainedAsync`. `FromPretrained` now loads through AI Model Hub without waiting.
 - Models are named by their Hugging Face repo id, a `string` such as `"julienkay/sd-turbo"`. `DiffusionPipeline.ModelInfo` is now `ModelId` and `StableDiffusion.Model` is now `ModelId`, both `string`.

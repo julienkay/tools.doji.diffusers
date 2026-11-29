@@ -1,3 +1,4 @@
+using Doji.AI.ModelHub;
 using Doji.Downloads;
 using System;
 using System.Collections.Generic;
@@ -215,7 +216,7 @@ namespace Doji.AI.Diffusers {
 
         private static async Task<VaeDecoder> LoadSingleFileAsync(string modelId, string file, bool sync, BackendType backend,
             IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            var files = await DiffusionPipeline.OpenAsync(modelId, sync, progress, cancellationToken);
+            var files = await DiffusionPipeline.OpenAsync(modelId, HubRequest.Files(modelId, file), sync, progress, cancellationToken);
             return FromSafetensors(await files.GetFilePathAsync(file), backend);
         }
 

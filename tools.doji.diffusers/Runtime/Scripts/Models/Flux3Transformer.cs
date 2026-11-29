@@ -1,3 +1,4 @@
+using Doji.AI.ModelHub;
 using Doji.Downloads;
 using Doji.Gguf;
 using Newtonsoft.Json;
@@ -78,7 +79,7 @@ namespace Doji.AI.Diffusers {
 
         private static async Task<Flux3Transformer> LoadSingleFileAsync(string modelId, string ggufFile, bool sync, BackendType backend,
             IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            var files = await DiffusionPipeline.OpenAsync(modelId, sync, progress, cancellationToken);
+            var files = await DiffusionPipeline.OpenAsync(modelId, HubRequest.Files(modelId, ggufFile), sync, progress, cancellationToken);
             return FromGguf(await files.GetFilePathAsync(ggufFile), backend);
         }
 

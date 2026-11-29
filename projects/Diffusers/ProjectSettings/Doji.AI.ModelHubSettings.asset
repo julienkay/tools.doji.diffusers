@@ -16,10 +16,7 @@ MonoBehaviour:
   _customCacheLocation: 
   _defaultDelivery: 0
   _deliveryOverrides: []
-  _enabledOptionalModels:
-  - ownerId: project-settings-manifest
-    modelId: julienkay/stable-diffusion-v1-5
-  - ownerId: project-settings-manifest
-    modelId: julienkay/FLUX.2-klein-4B-sentis-uint8
+  _enabledOptionalModels: []
   _optionalFileSelections: []
+  _optionalSelectionsMigrated: 1
   _conversionOverrides: []

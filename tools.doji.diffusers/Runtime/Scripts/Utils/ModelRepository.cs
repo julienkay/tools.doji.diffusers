@@ -35,30 +35,39 @@ namespace Doji.AI.Diffusers {
         /// Opens a model for loading without waiting. Works in the Editor and for bundled
         /// or already downloaded models on Windows, macOS, Linux, and iOS.
         /// </summary>
-        public static ModelRepository Open(string modelId) {
+        /// <param name="modelId">A Hugging Face repository id, or the path of a folder on this device.</param>
+        /// <param name="request">The files the load reads. In the Editor, AI Model Hub asks once to add or download the
+        /// ones the project lacks, and this call fails until they are here. Null for no check before the load.</param>
+        public static ModelRepository Open(string modelId, HubRequest request = null) {
             if (modelId == null) {
                 throw new ArgumentNullException(nameof(modelId));
             }
-            try {
-                return new ModelRepository(modelId, Hub.FromPretrained(modelId), true, null, default);
-            } catch (FileNotFoundException e) {
-                throw NotDeclared(modelId, e);
+            if (request != null && !IsFolder(modelId)) {
+                Hub.EnsureAvailable(request);
             }
+            return new ModelRepository(modelId, Hub.FromPretrained(modelId), true, null, default);
         }
 
         /// <summary>
         /// Opens a model for loading. Works on every platform.
         /// </summary>
-        public static async Task<ModelRepository> OpenAsync(string modelId, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+        /// <param name="request">The files the load reads. In the Editor, AI Model Hub asks once to add or download the
+        /// ones the project lacks, and this call waits for them. In players, it downloads the files that download on
+        /// first use. Null for no check before the load.</param>
+        public static async Task<ModelRepository> OpenAsync(string modelId, HubRequest request, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
             if (modelId == null) {
                 throw new ArgumentNullException(nameof(modelId));
             }
-            try {
-                return new ModelRepository(modelId, await Hub.FromPretrainedAsync(modelId), false, progress, cancellationToken);
-            } catch (FileNotFoundException e) {
-                throw NotDeclared(modelId, e);
+            if (request != null && !IsFolder(modelId)) {
+                await Hub.EnsureAvailableAsync(new[] { request }, progress, cancellationToken);
             }
+            return new ModelRepository(modelId, await Hub.FromPretrainedAsync(modelId), false, progress, cancellationToken);
         }
+
+        /// <summary>
+        /// A folder on this device, which AI Model Hub reads as it is, without a manifest.
+        /// </summary>
+        private static bool IsFolder(string modelId) => Path.IsPathRooted(modelId) || Directory.Exists(modelId);
 
         /// <summary>
         /// Whether the project includes this file of the model.
@@ -128,14 +137,6 @@ namespace Doji.AI.Diffusers {
             return _sync
                 ? Task.FromResult(_repo.GetFilePath(repoPath))
                 : _repo.GetFilePathAsync(repoPath, _progress, _cancellationToken);
-        }
-
-        private static Exception NotDeclared(string modelId, Exception inner) {
-            return new FileNotFoundException(
-                $"tools.doji.diffusers could not find the diffusion model '{modelId}'. " +
-                $"Add it to a model-hub-manifest.json (for example the project manifest in Project Settings > Doji > AI > AI Model Hub) " +
-                $"and download it in Window > AI Model Hub. Review the model's license at https://huggingface.co/{modelId}. {inner.Message}",
-                inner);
         }
     }
 }

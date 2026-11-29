@@ -34,28 +34,24 @@ As of today only a limited number of pipelines and schedulers are supported (see
 
 Models are delivered by [AI Model Hub] (`tools.doji.model-hub`), which is installed with this package.
 
-- The package declares no model. Add the models you use to the project's manifest in `Project Settings > Doji > AI > AI Model Hub`, then download them there or in `Window > AI Model Hub`. One entry per model is enough, for example the default model [julienkay/sd-turbo]:
-
-  ```json
-  { "id": "julienkay/sd-turbo", "revision": "3c071e3da77c6e88ec2f174a185ce76ddd801c2a" }
-  ```
-
-  Without `files`, AI Model Hub takes every file of the repository. Pin a commit as `revision` for reproducible builds.
+- The package declares no model. Write the loading code. In the Editor, a load of a model that the project does not have yet opens the AI Model Hub load prompt. The prompt shows the files that the load reads and their size. **Add** writes them to the project manifest and downloads them. An async load waits and continues. A sync load (`FromPretrained`, `FromSingleFile`) fails at once: run it again after the download.
+- For a pipeline repository, the prompt takes only the files that the pipeline reads: `model_index.json`, the configs and tokenizer files, and one model file per part. It leaves out PyTorch weights, `safety_checker`, parts that you pass in, and `vae_encoder` for txt2img. To add a model without code, use `Project Settings > Doji > AI > AI Model Hub`.
+- The prompt writes the commit of `main` as `revision`. Keep it for reproducible builds.
 - Each part of a pipeline, for example `unet`, is `{part}/model.sentis` or `{part}/model.onnx`. Prefer repositories with `.sentis` files, such as [julienkay/FLUX.2-klein-4B-sentis-uint8]: they load as they are. AI Model Hub converts `.onnx` files once, which takes time and memory. When the project has both files of a part, the pipeline loads the `.sentis` file.
-- List `files` only when the repository holds more than the pipeline reads, for example PyTorch weights, both `.onnx` and `.sentis` files, or components such as `safety_checker`. The pipelines read `model_index.json`, `scheduler/scheduler_config.json`, the `tokenizer/` files, and the model files and configs of `text_encoder`, `unet` (FLUX.2: `transformer`), `vae_decoder` and (for img2img) `vae_encoder`; SDXL also `tokenizer_2/` and `text_encoder_2/`.
-- FLUX.2 [klein] also loads its transformer and text encoder from GGUF files, for example the Q8_0 files of `unsloth/FLUX.2-klein-4B-GGUF` and `unsloth/Qwen3-4B-GGUF`. Declare those files in the manifest, then pass the parts to the pipeline. The pipeline repository then needs only `model_index.json`, the scheduler, the tokenizer and the VAE:
+- FLUX.2 [klein] also loads its transformer and text encoder from GGUF files, for example the Q8_0 files of `unsloth/FLUX.2-klein-4B-GGUF` and `unsloth/Qwen3-4B-GGUF`. Pass the parts to the pipeline. The pipeline repository then downloads only `model_index.json`, the scheduler, the tokenizer and the VAE:
 
   ```csharp
   var transformer = Flux2Transformer.FromSingleFile("unsloth/FLUX.2-klein-4B-GGUF", "flux-2-klein-4b-Q8_0.gguf");
   var textEncoder = TextEncoder.FromSingleFile("unsloth/Qwen3-4B-GGUF", "Qwen3-4B-Q8_0.gguf");
   var pipe = Flux2KleinPipeline.FromPretrained("julienkay/FLUX.2-klein-4B-sentis-uint8", transformer: transformer, textEncoder: textEncoder);
   ```
-- FLUX.3 [klein] loads from one repository with GGUF and `.safetensors` files, for example `AtomicChat/FLUX-3-Image-Klein-GGUF`. Declare the three files in the manifest:
+- FLUX.3 [klein] loads from one repository with GGUF and `.safetensors` files, for example `AtomicChat/FLUX-3-Image-Klein-GGUF`. Only the three files download, not the other quantizations:
   ```csharp
   var pipe = Flux3KleinPipeline.FromSingleFile("AtomicChat/FLUX-3-Image-Klein-GGUF",
       "FLUX-3-Image-Klein-Q8_0.gguf", "text_encoders/Qwen3-VL-4B-Instruct-Q8_0.gguf", "vae/ae.safetensors");
   ```
-- Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say.
+- A path of a folder on this device loads from that folder, as `from_pretrained(path)` does in diffusers, without a manifest. AI Model Hub does not convert ONNX files of a folder, so the folder needs `.sentis` files.
+- Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say. Batch mode and players do not show the prompt: a missing model fails with the manifest entry to add.
 
 Review each model's license on Hugging Face before you use it.
 

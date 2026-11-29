@@ -1,3 +1,4 @@
+using Doji.AI.ModelHub;
 using Doji.AI.Transformers;
 using Doji.Downloads;
 using Doji.Gguf;
@@ -213,7 +214,7 @@ namespace Doji.AI.Diffusers {
 
         private static async Task<Flux3KleinPipeline> LoadSingleFileAsync(string modelId, string transformer, string textEncoder, string vae,
             bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
-            var files = await OpenAsync(modelId, sync, progress, cancellationToken);
+            var files = await OpenAsync(modelId, HubRequest.Files(modelId, transformer, textEncoder, vae), sync, progress, cancellationToken);
             string textEncoderPath = await files.GetFilePathAsync(textEncoder);
             var tokenizer = GgufTokenizer.Load(GgufFile.Open(textEncoderPath));
             string transformerPath = await files.GetFilePathAsync(transformer);
