@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Doji.Safetensors;
 using Unity.Collections;
 using Unity.InferenceEngine;
@@ -7,60 +8,110 @@ namespace Doji.AI.Diffusers {
 
     /// <summary>
     /// The tensors of a <c>.safetensors</c> file (<see cref="SafetensorsFile"/> of tools.doji.formats.safetensors) as
-    /// external weights of a <see cref="FunctionalGraph"/>: each tensor stays in the file until the worker needs it,
-    /// and becomes float32. F32, F16 and BF16 tensors are supported.
+    /// external weights of a <see cref="FunctionalGraph"/>: each tensor stays in the file until the worker needs it.
+    /// F32, F16 and BF16 tensors are supported.
     /// </summary>
+    /// <remarks>
+    /// As in <c>GgufWeights</c> of tools.doji.transformers: F32 tensors stay float32. F16 and BF16 tensors become
+    /// float16 on the device. Linear and embedding weights are in the F16 format of <see cref="BlockQuant"/>, whose
+    /// layers read the float16 values directly; other tensors are cast to float32 in the graph where a layer reads
+    /// them. BF16 values round to the nearest float16.
+    /// </remarks>
     internal sealed class SafetensorsWeights : IWeights {
 
-        private const string Transposed = "|T";
-
         private readonly ExternalWeights _weights;
+        private readonly Source _source;
+        private readonly Dictionary<string, FunctionalTensor> _added = new();
 
         public SafetensorsFile File { get; }
 
         public SafetensorsWeights(string path, FunctionalGraph graph) {
             File = SafetensorsFile.Open(path);
-            _weights = new ExternalWeights(graph, new Source(File));
+            _source = new Source(File);
+            _weights = new ExternalWeights(graph, _source);
         }
 
         public bool Has(string name) => File.ContainsTensor(name);
 
         public int[] Shape(string name) => System.Array.ConvertAll(File.GetTensor(name).Shape, d => checked((int)d));
 
-        /// <summary>The tensor <paramref name="name"/> as float32, in its shape or in <paramref name="shape"/>.</summary>
-        public FunctionalTensor Weight(string name, params int[] shape) {
-            Check(name);
-            return _weights.Add(name, DataType.Float, new TensorShape(shape is { Length: > 0 } ? shape : Shape(name)));
-        }
+        /// <summary>The tensor <paramref name="name"/> as float, in its shape or in <paramref name="shape"/>.</summary>
+        public FunctionalTensor Weight(string name, params int[] shape) => Add(name, false, shape is { Length: > 0 } ? shape : Shape(name));
 
-        /// <summary><c>x @ Wᵀ</c>. The weight is transposed when it is read, so the graph has no transpose.</summary>
+        /// <summary><c>x @ Wᵀ</c>. A float32 weight is transposed when it is read, so the graph has no transpose.</summary>
         public FunctionalTensor MatMul(FunctionalTensor x, string name) {
-            Check(name);
             int[] shape = Shape(name);
-            return F.MatMul(x, _weights.Add(name + Transposed, DataType.Float, new TensorShape(shape[1], shape[0])));
+            if (TryPacked(name, out var weight)) {
+                return BlockQuant.MatMul(x, weight, BlockQuantFormat.F16, shape[1], shape[0]);
+            }
+            return F.MatMul(x, Add(name, true, new[] { shape[1], shape[0] }));
         }
 
-        public FunctionalTensor Embedding(string name, FunctionalTensor ids) => Weight(name).IndexSelect(0, ids);
+        public FunctionalTensor Embedding(string name, FunctionalTensor ids) {
+            int[] shape = Shape(name);
+            if (TryPacked(name, out var weight)) {
+                return BlockQuant.Gather(weight, ids, BlockQuantFormat.F16, shape[1], shape[0]);
+            }
+            return Weight(name).IndexSelect(0, ids);
+        }
 
         public ModelFile Compile() => _weights.Compile();
 
-        private void Check(string name) {
+        private SafetensorsTensorInfo Get(string name) {
             var tensor = File.GetTensor(name);
             if (!SafetensorsConvert.IsSupported(tensor.Dtype)) {
                 throw new System.NotSupportedException($"Tensor {tensor} of {File.Path} is {tensor.DtypeName}, which is not supported.");
             }
+            return tensor;
+        }
+
+        /// <summary>A 2-D float16 weight in the F16 format of BlockQuant: its float16 values, row-major.</summary>
+        private bool TryPacked(string name, out FunctionalTensor weight) {
+            weight = null;
+            var tensor = Get(name);
+            if (tensor.Shape.Length != 2 || tensor.Dtype == SafetensorsDtype.F32 || !BlockQuant.Fits(BlockQuantFormat.F16, (int)tensor.Shape[1])) {
+                return false;
+            }
+            string key = name + "|F16";
+            if (!_added.TryGetValue(key, out weight)) {
+                _source.Specs[key] = new Spec { Tensor = tensor, Output = SafetensorsOutput.Float16 };
+                weight = _weights.Add(key, DataType.Int, BlockQuant.PackedShape(BlockQuantFormat.F16, (int)tensor.Shape[1], (int)tensor.Shape[0]));
+                _added[key] = weight;
+            }
+            return true;
+        }
+
+        private FunctionalTensor Add(string name, bool transpose, int[] shape) {
+            var tensor = Get(name);
+            var output = tensor.Dtype == SafetensorsDtype.F32 ? SafetensorsOutput.Float32 : SafetensorsOutput.Float16;
+            string key = $"{name}{(transpose ? "|T" : "")}|{string.Join(",", shape)}";
+            if (_added.TryGetValue(key, out var added)) {
+                return added;
+            }
+            _source.Specs[key] = new Spec { Tensor = tensor, Output = output, Transpose = transpose };
+            var weight = _weights.Add(key, output == SafetensorsOutput.Float32 ? DataType.Float : DataType.Short, new TensorShape(shape));
+            // One cast for all the layers that read the weight.
+            added = output == SafetensorsOutput.Float32 ? weight : weight.Type(DataType.Float);
+            _added[key] = added;
+            return added;
+        }
+
+        private sealed class Spec {
+            public SafetensorsTensorInfo Tensor;
+            public SafetensorsOutput Output;
+            public bool Transpose;
         }
 
         private sealed class Source : IWeightSource {
 
             private readonly SafetensorsFile _file;
+            public readonly Dictionary<string, Spec> Specs = new();
 
             public Source(SafetensorsFile file) => _file = file;
 
             public void Read(string key, NativeArray<byte> destination) {
-                bool transpose = key.EndsWith(Transposed, System.StringComparison.Ordinal);
-                string name = transpose ? key.Substring(0, key.Length - Transposed.Length) : key;
-                _file.ReadTensorAsFloat32(_file.GetTensor(name), destination, transpose);
+                var spec = Specs[key];
+                _file.ReadTensor(spec.Tensor, spec.Output, spec.Transpose, destination);
             }
         }
     }
