@@ -7,7 +7,7 @@ namespace Doji.AI.Diffusers {
 
     /// <summary>
     /// The decoder of diffusers' <c>AutoencoderKLFlux2</c>, the VAE of FLUX.2 and FLUX.3, from a <c>.safetensors</c>
-    /// file, with the inputs and outputs of the ONNX export of <c>tools/flux2/flux2_onnx.py</c>: the packed latents
+    /// file or other <see cref="IWeights"/>, with the inputs and outputs of the ONNX export of <c>tools/flux2/flux2_onnx.py</c>: the packed latents
     /// (1, 4 * latent_channels, h, w) in, the image (1, 3, 16 h, 16 w) out. The graph undoes the batch norm of the
     /// latents and their 2x2 patches, as the pipelines of diffusers do before <c>vae.decode</c>.
     /// </summary>
@@ -26,10 +26,17 @@ namespace Doji.AI.Diffusers {
 
         public static (ModelFile, VaeConfig) Build(string path) {
             var graph = new FunctionalGraph();
-            var w = new SafetensorsWeights(path, graph);
+            return Build(new SafetensorsWeights(path, graph), graph, path);
+        }
+
+        /// <summary>
+        /// Builds the decoder from the weights of any format, with the tensor names of diffusers or of Black Forest Labs.
+        /// </summary>
+        /// <param name="source">The name of the weights, for messages.</param>
+        public static (ModelFile, VaeConfig) Build(IWeights w, FunctionalGraph graph, string source) {
             bool bfl = w.Has("decoder.mid.block_1.conv1.weight");
             if (!bfl && !w.Has("decoder.mid_block.resnets.0.conv1.weight")) {
-                throw new ArgumentException($"{path} holds no VAE decoder of FLUX.2 or FLUX.3.");
+                throw new ArgumentException($"{source} holds no VAE decoder of FLUX.2 or FLUX.3.");
             }
             int upBlocks = Count(w, bfl ? "decoder.up.{0}.block.0.conv1.weight" : "decoder.up_blocks.{0}.resnets.0.conv1.weight");
             int layers = Count(w, bfl ? "decoder.up.0.block.{0}.conv1.weight" : "decoder.up_blocks.0.resnets.{0}.conv1.weight");
@@ -133,7 +140,7 @@ namespace Doji.AI.Diffusers {
             return (w.Compile(), config);
         }
 
-        private static int Count(SafetensorsWeights w, string format) {
+        private static int Count(IWeights w, string format) {
             int count = 0;
             while (w.Has(string.Format(format, count))) {
                 count++;
