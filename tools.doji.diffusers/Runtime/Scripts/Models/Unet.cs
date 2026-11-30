@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
 
@@ -53,7 +54,9 @@ namespace Doji.AI.Diffusers {
             Tensor<float> encoderHiddenStates,
             Tensor textEmbeds = null,
             Tensor timeIds = null,
-            bool sync = false)
+            bool sync = false,
+            IReadOnlyList<Tensor<float>> downResiduals = null,
+            Tensor<float> midResidual = null)
         {
             if (timestep != null && timestep.dataType != _timestepInput.dataType) {
                 throw new ArgumentException($"This unet models expects timesteps with data type '{_timestepInput.dataType}'. " +
@@ -68,6 +71,12 @@ namespace Doji.AI.Diffusers {
             }
             if (timeIds != null) {
                 SetInput("time_ids", timeIds);
+            }
+            if (downResiduals != null) {
+                for (int i = 0; i < downResiduals.Count; i++) {
+                    SetInput($"down_block_additional_residual_{i}", downResiduals[i]);
+                }
+                SetInput("mid_block_additional_residual", midResidual);
             }
             await RunAsync(sync);
             return Worker.PeekOutput("out_sample") as Tensor<float>;
@@ -92,8 +101,19 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads the Unet of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<Unet> FromPretrainedAsync(ModelRepository files, BackendType backend) {
-            return IModel<UnetConfig>.FromPretrainedAsync<Unet>(files, "unet", backend);
+        /// <param name="controlnetResiduals">Whether the UNet takes the residuals of a ControlNet. Only a UNet in
+        /// diffusers' own format (<c>.safetensors</c>) can.</param>
+        internal static async Task<Unet> FromPretrainedAsync(ModelRepository files, BackendType backend, bool controlnetResiduals = false) {
+            if (files.HasModel("unet")) {
+                if (controlnetResiduals) {
+                    throw new NotSupportedException($"The UNet of '{files.ModelId}' is an ONNX or .sentis model, which cannot take the residuals " +
+                        "of a ControlNet. Load a repository in diffusers' own format, with unet/diffusion_pytorch_model.safetensors.");
+                }
+                return await IModel<UnetConfig>.FromPretrainedAsync<Unet>(files, "unet", backend);
+            }
+            var config = await files.ReadJsonAsync<UnetConfig>("unet/config.json");
+            string path = await files.GetSafetensorsFileAsync("unet");
+            return new Unet(DiffusersWeights.Unet(path, config, controlnetResiduals), config, backend);
         }
     }
 }

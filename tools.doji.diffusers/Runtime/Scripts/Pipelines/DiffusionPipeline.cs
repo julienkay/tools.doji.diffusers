@@ -152,6 +152,14 @@ namespace Doji.AI.Diffusers {
             _parameters.TargetSize ??= defaults.TargetSize;
             _parameters.AestheticScore ??= defaults.AestheticScore;
             _parameters.NegativeAestheticScore ??= defaults.NegativeAestheticScore;
+            _parameters.EnsembleSize ??= defaults.EnsembleSize;
+            _parameters.ProcessingResolution ??= defaults.ProcessingResolution;
+            _parameters.MatchInputResolution ??= defaults.MatchInputResolution;
+            _parameters.ResampleMethodInput ??= defaults.ResampleMethodInput;
+            _parameters.ResampleMethodOutput ??= defaults.ResampleMethodOutput;
+            _parameters.EnsemblingOptions ??= defaults.EnsemblingOptions;
+            _parameters.OutputUncertainty ??= defaults.OutputUncertainty;
+            _parameters.BatchSize ??= defaults.BatchSize;
         }
 
         /// <summary>
@@ -161,8 +169,8 @@ namespace Doji.AI.Diffusers {
         public abstract Parameters GetDefaultParameters();
 
         protected virtual void CheckInputs() {
-            if (this is not IImg2ImgPipeline && (height % 8 != 0 || width % 8 != 0)) {
-                throw new ArgumentException($"`height` and `width` have to be divisible by 8 but are {height} and {width}.");
+            if (_parameters.Height is int h && _parameters.Width is int w && this is not IImg2ImgPipeline && (h % 8 != 0 || w % 8 != 0)) {
+                throw new ArgumentException($"`height` and `width` have to be divisible by 8 but are {h} and {w}.");
             }
             if (numImagesPerPrompt > 1) {
                 throw new ArgumentException($"More than one image per prompt not supported yet. `numImagesPerPrompt` was {numImagesPerPrompt}.");
@@ -185,10 +193,6 @@ namespace Doji.AI.Diffusers {
         }
 
         public Metadata GetMetadata() {
-            if (prompt is not SingleInput) {
-                throw new NotImplementedException("GetParameters not yet implemented for batch inputs.");
-            }
-
             return new Metadata() {
                 Model = ModelId,
                 Pipeline = GetType().Name,
@@ -203,7 +207,8 @@ namespace Doji.AI.Diffusers {
             SetParameterDefaults(parameters);
             CheckInputs();
             InitSeed();
-            batchSize = GetBatchSize(prompt);
+            // A pipeline without a prompt, such as Marigold, has a batch of one.
+            batchSize = prompt == null ? 1 : GetBatchSize(prompt);
         }
 
         /// <summary>
@@ -320,6 +325,10 @@ namespace Doji.AI.Diffusers {
             // get the original timestep using init_timestep
             int initTimestep = Math.Min((int)(numInferenceSteps * strength), numInferenceSteps);
             int tStart = Math.Max(numInferenceSteps - initTimestep, 0);
+            if (numInferenceSteps - tStart < 1) {
+                throw new ArgumentException($"After adjusting the num_inference_steps by strength parameter: {strength}, the number of pipeline " +
+                    $"steps is {numInferenceSteps - tStart} which is < 1 and not appropriate for this pipeline.");
+            }
             float[] timesteps = Scheduler.Timesteps[(tStart * Scheduler.Order)..];
             Scheduler.SetBeginIndex(tStart * Scheduler.Order);
             return (timesteps, numInferenceSteps - tStart);
@@ -381,7 +390,10 @@ namespace Doji.AI.Diffusers {
                 // predict the noise residual
                 using Tensor timestep = Unet.CreateTimestep(new TensorShape(batchSize), t);
                 _ops.ExecuteCommandBufferAndClear();
-                Tensor<float> noisePred = await Unet.ExecuteAsync(latentModelInput, timestep, promptEmbeds, addTextEmbeds, addTimeIds, sync);
+                var (downResiduals, midResidual) = await ControlNetResidualsAsync(i, timesteps.Length, t, latentModelInput, promptEmbeds, addTextEmbeds, addTimeIds, sync);
+                _ops.ExecuteCommandBufferAndClear();
+                Tensor<float> noisePred = await Unet.ExecuteAsync(latentModelInput, timestep, promptEmbeds, addTextEmbeds, addTimeIds, sync,
+                    downResiduals, midResidual);
 
                 // perform guidance
                 if (doClassifierFreeGuidance) {
@@ -402,6 +414,17 @@ namespace Doji.AI.Diffusers {
                 }
             }
             return latents;
+        }
+
+        /// <summary>
+        /// The residuals that a ControlNet adds to the UNet at step <paramref name="step"/> of
+        /// <paramref name="steps"/>, or none. The inputs are those of the UNet at that step.
+        /// </summary>
+        private protected virtual Task<(IReadOnlyList<Tensor<float>> Down, Tensor<float> Mid)> ControlNetResidualsAsync(
+            int step, int steps, float t, Tensor<float> latentModelInput, Tensor<float> promptEmbeds, Tensor<float> addTextEmbeds,
+            Tensor<float> addTimeIds, bool sync)
+        {
+            return Task.FromResult<(IReadOnlyList<Tensor<float>>, Tensor<float>)>((null, null));
         }
 
         /// <summary>

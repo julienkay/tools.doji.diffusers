@@ -30,13 +30,13 @@ namespace Doji.AI.Diffusers {
                 return pipe switch {
                     StableDiffusionImg2ImgPipeline => (T)(new StableDiffusionPipeline(pipe) as ITxt2ImgPipeline),
                     StableDiffusionXLImg2ImgPipeline => (T)(new StableDiffusionXLPipeline(pipe) as ITxt2ImgPipeline),
-                    _ => throw new NotImplementedException($"Conversion to {typeof(T).Name} not yet implemented for {pipe.GetType().Name}")
+                    _ => throw new NotSupportedException($"{pipe.GetType().Name} cannot be converted to {typeof(T).Name}.")
                 };
             } else if (typeof(T) == typeof(IImg2ImgPipeline)) {
                 return pipe switch {
                     StableDiffusionPipeline => (T)(new StableDiffusionImg2ImgPipeline(pipe) as IImg2ImgPipeline),
                     StableDiffusionXLPipeline => (T)(new StableDiffusionXLImg2ImgPipeline(pipe) as IImg2ImgPipeline),
-                    _ => throw new NotImplementedException($"Conversion to {typeof(T).Name} not yet implemented for {pipe.GetType().Name}")
+                    _ => throw new NotSupportedException($"{pipe.GetType().Name} cannot be converted to {typeof(T).Name}.")
                 };
             } else {
                 throw new ArgumentException($"Unknown pipeline interface {typeof(T).Name}");
@@ -154,9 +154,10 @@ namespace Doji.AI.Diffusers {
                 "StableDiffusionXLPipeline" => img2img
                     ? await StableDiffusionXLImg2ImgPipeline.LoadAsync(files, config, backend)
                     : await StableDiffusionXLPipeline.LoadAsync(files, config, backend),
-                "MarigoldPipeline" => await MarigoldDepthPipeline.LoadAsync(files, config, backend),
+                "StableDiffusionXLControlNetPipeline" => await StableDiffusionXLControlNetPipeline.LoadAsync(files, config, null, backend),
+                "MarigoldDepthPipeline" or "MarigoldPipeline" => await MarigoldDepthPipeline.LoadAsync(files, config, backend),
                 "Flux2KleinPipeline" => await Flux2KleinPipeline.LoadAsync(files, config, backend),
-                _ => throw new NotImplementedException($"Unknown diffusion pipeline in config: {config.ClassName}"),
+                _ => throw new NotSupportedException($"Unknown diffusion pipeline in config: {config.ClassName}"),
             };
         }
 
@@ -294,6 +295,89 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         public StableDiffusionXLPipeline(DiffusionPipeline pipe) : base(pipe as StableDiffusionXLImg2ImgPipeline
             ?? throw new InvalidOperationException($"Cannot create StableDiffusionXLPipeline from a {pipe.GetType().Name}.")) { }
+    }
+
+    public partial class StableDiffusionXLControlNetPipeline {
+
+        /// <summary>
+        /// Loads an SDXL pipeline in diffusers' own format (<c>.safetensors</c>) with <paramref name="controlnet"/>, as
+        /// diffusers' <c>StableDiffusionXLControlNetPipeline.from_pretrained</c> does. Without a ControlNet, it loads the
+        /// <c>controlnet</c> folder of the repository. Works on every platform except the Web.
+        /// </summary>
+        /// <param name="model">A diffusers repository, for example <c>stabilityai/stable-diffusion-xl-base-1.0</c>. Its UNet
+        /// must be <c>unet/diffusion_pytorch_model.safetensors</c>: an ONNX UNet cannot take the residuals of a ControlNet.</param>
+        /// <param name="controlnet">The ControlNet, for example <c>ControlNetModel.FromPretrained("diffusers/controlnet-canny-sdxl-1.0")</c>.
+        /// The pipeline disposes it.</param>
+        public static Task<StableDiffusionXLControlNetPipeline> FromPretrainedAsync(string model, ControlNetModel controlnet = null,
+            BackendType backend = BackendType.GPUCompute, IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
+            return LoadAsAsync(Request(model, controlnet), false, backend, progress, cancellationToken, (files, config, b) => LoadAsync(files, config, controlnet, b));
+        }
+
+        /// <inheritdoc cref="FromPretrainedAsync"/>
+        /// <remarks>Without waiting: works in the Editor and for bundled or already downloaded models on Windows, macOS,
+        /// Linux, and iOS.</remarks>
+        public static StableDiffusionXLControlNetPipeline FromPretrained(string model, ControlNetModel controlnet = null, BackendType backend = BackendType.GPUCompute) {
+            return SyncTask.Run(LoadAsAsync(Request(model, controlnet), true, backend, null, default, (files, config, b) => LoadAsync(files, config, controlnet, b)));
+        }
+
+        /// <summary>
+        /// Loads an SDXL checkpoint in one <c>.safetensors</c> file with the tensor names of Stability AI (see
+        /// <see cref="StableDiffusionXLPipeline.FromSingleFile"/>) with <paramref name="controlnet"/>, as diffusers'
+        /// <c>StableDiffusionXLControlNetPipeline.from_single_file</c> does. Without waiting: works in the Editor and for
+        /// bundled or already downloaded models on Windows, macOS, Linux, and iOS.
+        /// </summary>
+        /// <param name="modelId">The repository of the file, declared in a model-hub-manifest.json.</param>
+        /// <param name="file">The <c>.safetensors</c> file in the repository.</param>
+        /// <param name="controlnet">The ControlNet. The pipeline disposes it.</param>
+        /// <param name="config">The diffusers repository of the configs. Only its json and txt files are read.</param>
+        public static StableDiffusionXLControlNetPipeline FromSingleFile(string modelId, string file, ControlNetModel controlnet,
+            string config = StableDiffusionXLPipeline.DefaultSingleFileConfig, BackendType backend = BackendType.GPUCompute) {
+            return SyncTask.Run(LoadSingleFileAsync(modelId, file, controlnet, config, true, backend, null, default));
+        }
+
+        /// <inheritdoc cref="FromSingleFile"/>
+        /// <remarks>Works on every platform except the Web.</remarks>
+        public static Task<StableDiffusionXLControlNetPipeline> FromSingleFileAsync(string modelId, string file, ControlNetModel controlnet,
+            string config = StableDiffusionXLPipeline.DefaultSingleFileConfig, BackendType backend = BackendType.GPUCompute,
+            IProgress<DownloadProgress> progress = null, CancellationToken cancellationToken = default) {
+            return LoadSingleFileAsync(modelId, file, controlnet, config, false, backend, progress, cancellationToken);
+        }
+
+        private static Task<StableDiffusionXLControlNetPipeline> LoadSingleFileAsync(string modelId, string file, ControlNetModel controlnet,
+            string config, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+            if (controlnet == null) {
+                throw new ArgumentNullException(nameof(controlnet));
+            }
+            return StableDiffusionXLPipeline.LoadSingleFileAsync(modelId, file, config, sync, backend, progress, cancellationToken, controlnetResiduals: true,
+                (p, vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2) =>
+                    new StableDiffusionXLControlNetPipeline(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, controlnet, backend) {
+                        ModelId = modelId,
+                        Config = p,
+                    });
+        }
+
+        private static HubRequest Request(string model, ControlNetModel controlnet) {
+            return controlnet != null ? PipelineFiles.Request(model, img2img: false, "controlnet") : PipelineFiles.Request(model, img2img: false);
+        }
+
+        internal static Task<StableDiffusionXLControlNetPipeline> LoadAsync(ModelRepository files, PipelineConfig config, ControlNetModel controlnet, BackendType backend) {
+            return DisposeOnFailure(async track => {
+                var tokenizer = await LoadTokenizerAsync(files);
+                var tokenizer2 = await LoadTokenizerAsync(files, "tokenizer_2");
+                var scheduler = await Scheduler.FromPretrainedAsync(files, backend); track(scheduler);
+                var vaeDecoder = await VaeDecoder.FromPretrainedAsync(files, backend); track(vaeDecoder);
+                var textEncoder = await LoadTextEncoderAsync(files, backend); track(textEncoder);
+                var textEncoder2 = await LoadTextEncoderAsync(files, backend, "text_encoder_2"); track(textEncoder2);
+                var unet = await Unet.FromPretrainedAsync(files, backend, controlnetResiduals: true); track(unet);
+                if (controlnet == null) {
+                    controlnet = await ControlNetModel.FromPretrainedAsync(files, "controlnet", backend); track(controlnet);
+                }
+                return new StableDiffusionXLControlNetPipeline(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, controlnet, backend) {
+                    ModelId = files.ModelId,
+                    Config = config,
+                };
+            });
+        }
     }
 
     public partial class StableDiffusionXLImg2ImgPipeline {

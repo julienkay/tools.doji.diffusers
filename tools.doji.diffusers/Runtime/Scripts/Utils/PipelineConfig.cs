@@ -55,7 +55,8 @@ namespace Doji.AI.Diffusers {
             // Read the "_class_name" property to determine the subclass type
             var className = jsonObject["_class_name"].ToString();
             PipelineConfig config = className switch {
-                "StableDiffusionXLPipeline" => new StableDiffusionXLPipelineConfig(),
+                "StableDiffusionXLPipeline" or "StableDiffusionXLControlNetPipeline" => new StableDiffusionXLPipelineConfig(),
+                "MarigoldDepthPipeline" or "MarigoldPipeline" => new MarigoldPipelineConfig(),
                 "Flux2KleinPipeline" => new Flux2KleinPipelineConfig(),
                 _ => new PipelineConfig(),
             };

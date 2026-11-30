@@ -238,7 +238,7 @@ namespace Doji.AI.Diffusers {
         /// Extra arguments for precise ensembling control.
         /// </summary>
         [JsonProperty("ensembling_kwargs")]
-        public EnsemblingOptions? EnsemblingOptions { get; set; }
+        public EnsemblingOptions EnsemblingOptions { get; set; }
 
         /// <summary>
         ///  When enabled, the output's `uncertainty` field contains the predictive uncertainty map,
@@ -246,5 +246,11 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         [JsonProperty("output_uncertainty")]
         public bool? OutputUncertainty { get; set; }
+
+        /// <summary>
+        /// The number of predictions that each run of the models computes at once.
+        /// </summary>
+        [JsonProperty("batch_size")]
+        public int? BatchSize { get; set; }
     }
 }

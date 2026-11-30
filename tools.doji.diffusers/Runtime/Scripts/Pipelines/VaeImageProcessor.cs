@@ -51,6 +51,16 @@ namespace Doji.AI.Diffusers {
             _ops = new Ops(backend);
         }
 
+        /// <summary>
+        /// Prepares an image for the VAE encoder.
+        /// </summary>
+        /// <param name="image">RGB image of shape (batch, 3, height, width) with values in [0,1].</param>
+        /// <param name="height">Target height. -1 uses the image height.</param>
+        /// <param name="width">Target width. -1 uses the image width.</param>
+        /// <remarks>
+        /// Like diffusers, the target size is rounded down to a multiple of the VAE scale factor,
+        /// and the image is resized to it with nearest-neighbor sampling.
+        /// </remarks>
         public Tensor<float> PreProcess(
             Tensor<float> image,
             int height = -1,
@@ -60,8 +70,14 @@ namespace Doji.AI.Diffusers {
             if (shape.rank != 4 || shape[1] != 3) {
                 throw new ArgumentException($"Expected an RGB image of shape (batch, 3, height, width), got {shape}.", nameof(image));
             }
-            if (shape[2] % _vaeScaleFactor != 0 || shape[3] % _vaeScaleFactor != 0) {
-                throw new NotImplementedException($"Image resizing not implemented yet. Make sure the height and width of the input image are multiples of {_vaeScaleFactor}, got {shape[2]}x{shape[3]}.");
+
+            // get_default_height_width
+            height = height > 0 ? height : shape[2];
+            width = width > 0 ? width : shape[3];
+            height -= height % _vaeScaleFactor;
+            width -= width % _vaeScaleFactor;
+            if (height != shape[2] || width != shape[3]) {
+                image = Resize(image, height, width);
             }
 
             // expected range [0,1], normalize to [-1,1]
@@ -78,6 +94,27 @@ namespace Doji.AI.Diffusers {
             }
             _ops.ExecuteCommandBufferAndClear();
             return image;
+        }
+
+        /// <summary>
+        /// Resizes an image tensor like torch.nn.functional.interpolate with its default 'nearest' mode.
+        /// </summary>
+        private Tensor<float> Resize(Tensor<float> image, int height, int width) {
+            if (height <= 0 || width <= 0) {
+                throw new ArgumentException($"The image is smaller than the VAE scale factor {_vaeScaleFactor}: {image.shape[2]}x{image.shape[3]}.", nameof(image));
+            }
+            float scaleH = Scale(image.shape[2], height);
+            float scaleW = Scale(image.shape[3], width);
+            return _ops.Resize(image, new float[] { 1f, 1f, scaleH, scaleW }, InterpolationMode.Nearest, NearestMode.Floor, CoordTransformMode.Asymmetric);
+        }
+
+        /// <summary>
+        /// The scale that turns <paramref name="from"/> into exactly <paramref name="to"/>
+        /// when the output size is floor(from * scale).
+        /// </summary>
+        private static float Scale(int from, int to) {
+            float scale = (float)to / from;
+            return (int)(from * scale) == to ? scale : (to + 0.5f) / from;
         }
 
         /// <summary>

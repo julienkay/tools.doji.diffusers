@@ -1,4 +1,5 @@
 ﻿using Doji.AI.ModelHub;
+using Doji.AI.Transformers;
 using Doji.Downloads;
 using System;
 using System.Collections.Generic;
@@ -37,8 +38,27 @@ namespace Doji.AI.Diffusers {
             return LoadSingleFileAsync(modelId, file, config, false, backend, progress, cancellationToken);
         }
 
-        private static async Task<StableDiffusionXLPipeline> LoadSingleFileAsync(string modelId, string file, string config, bool sync,
+        private static Task<StableDiffusionXLPipeline> LoadSingleFileAsync(string modelId, string file, string config, bool sync,
             BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+            return LoadSingleFileAsync(modelId, file, config, sync, backend, progress, cancellationToken, controlnetResiduals: false,
+                (p, vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2) =>
+                    new StableDiffusionXLPipeline(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, backend) {
+                        ModelId = modelId,
+                        Config = p,
+                    });
+        }
+
+        internal delegate T SingleFilePipeline<T>(PipelineConfig config, VaeDecoder vaeDecoder, TextEncoder textEncoder, CLIPTokenizer tokenizer,
+            Scheduler scheduler, Unet unet, TextEncoder textEncoder2, CLIPTokenizer tokenizer2) where T : DiffusionPipeline;
+
+        /// <summary>
+        /// Loads the models of an SDXL checkpoint in one file and creates the pipeline of type <typeparamref name="T"/>,
+        /// which <paramref name="create"/> gives its model id and config.
+        /// </summary>
+        /// <param name="controlnetResiduals">Whether the UNet takes the residuals of a ControlNet.</param>
+        internal static async Task<T> LoadSingleFileAsync<T>(string modelId, string file, string config, bool sync,
+            BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken, bool controlnetResiduals,
+            SingleFilePipeline<T> create) where T : DiffusionPipeline {
             var repos = await OpenAllAsync(sync, progress, cancellationToken, HubRequest.Files(modelId, file), ConfigFiles(config));
             var (weights, configs) = (repos[0], repos[1]);
             string path = await weights.GetFilePathAsync(file);
@@ -54,16 +74,13 @@ namespace Doji.AI.Diffusers {
                 var vaeDecoder = new VaeDecoder(StabilityCheckpoint.VaeDecoder(path, vaeConfig), vaeConfig, backend); track(vaeDecoder);
                 var textEncoder = new TextEncoder(StabilityCheckpoint.TextEncoder(path, textEncoderConfig, openClip: false), textEncoderConfig, backend); track(textEncoder);
                 var textEncoder2 = new TextEncoder(StabilityCheckpoint.TextEncoder(path, textEncoder2Config, openClip: true), textEncoder2Config, backend); track(textEncoder2);
-                var unet = new Unet(StabilityCheckpoint.Unet(path, unetConfig), unetConfig, backend); track(unet);
-                return new StableDiffusionXLPipeline(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, backend) {
-                    ModelId = modelId,
-                    Config = pipelineConfig,
-                };
+                var unet = new Unet(StabilityCheckpoint.Unet(path, unetConfig, controlnetResiduals), unetConfig, backend); track(unet);
+                return create(pipelineConfig, vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2);
             });
         }
 
         /// <summary>The json and txt files of the parts of a diffusers repository: configs and tokenizers.</summary>
-        private static HubRequest ConfigFiles(string repo) {
+        internal static HubRequest ConfigFiles(string repo) {
             return HubRequest.Select(repo, preview => Task.FromResult<IReadOnlyList<string>>(preview.Files.Where(IsConfigFile).ToList()));
         }
 

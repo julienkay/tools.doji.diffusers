@@ -80,8 +80,14 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads a text encoder of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<TextEncoder> FromPretrainedAsync(ModelRepository files, string part, BackendType backend) {
-            return IModel<TextEncoderConfig>.FromPretrainedAsync<TextEncoder>(files, part, backend);
+        internal static async Task<TextEncoder> FromPretrainedAsync(ModelRepository files, string part, BackendType backend) {
+            if (files.HasModel(part)) {
+                return await IModel<TextEncoderConfig>.FromPretrainedAsync<TextEncoder>(files, part, backend);
+            }
+            // transformers' own format: model.safetensors
+            var config = await files.ReadJsonAsync<TextEncoderConfig>($"{part}/config.json");
+            string path = await files.GetSafetensorsFileAsync(part);
+            return new TextEncoder(DiffusersWeights.TextEncoder(path, config), config, backend);
         }
 
         /// <summary>

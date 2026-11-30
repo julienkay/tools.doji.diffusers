@@ -48,14 +48,14 @@ namespace Doji.AI.Diffusers {
 
             float[] alphas = Sub(1f, Betas);
             AlphasCumprodF = alphas.CumProd();
-            AlphasCumprod = new Tensor<float>(new TensorShape(alphas.Length), AlphasCumprodF);
 
             if (RescaleBetasZeroSnr) {
                 // Close to 0 without being 0 so first sigma is not inf
                 // FP16 smallest positive subnormal works well here
-                //AlphasCumprod[^1] = MathF.Pow(2f, -24f);
-                throw new NotImplementedException();
+                AlphasCumprodF[^1] = MathF.Pow(2f, -24f);
             }
+
+            AlphasCumprod = new Tensor<float>(new TensorShape(alphas.Length), AlphasCumprodF);
 
             float[] tmp1 = Sub(1f, AlphasCumprodF);
             float[] tmp2 = tmp1.Div(AlphasCumprodF);

@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers {
         /// `shift_invariant=True` flag, the model is also called "affine-invariant".
         /// </summary>
         [JsonProperty("scale_invariant")]
-        public bool ScaleInvariant { get; set; }
+        public bool ScaleInvariant { get; set; } = true;
 
         /// <summary>
         /// A model property specifying whether the predicted depth maps are shift-invariant.
@@ -18,7 +18,7 @@ namespace Doji.AI.Diffusers {
         /// `scale_invariant=True` flag, the model is also called "affine-invariant".
         /// </summary>
         [JsonProperty("shift_invariant")]
-        public bool ShiftInvariant { get; set; }
+        public bool ShiftInvariant { get; set; } = true;
 
         /// <summary>
         /// The minimum number of denoising diffusion steps that are required to produce a prediction of reasonable

@@ -97,7 +97,11 @@ namespace Doji.AI.Diffusers {
             // LCM Training/Distillation Steps Schedule
             // Currently, only a linearly-spaced schedule is supported (same as in the LCM distillation scripts).
             int num = originalSteps * strength;
-            float[] lcmOriginTimesteps = Linspace(1, num, num);
+            // np.asarray(list(range(1, original_steps * strength + 1))) * k - 1
+            float[] lcmOriginTimesteps = new float[num];
+            for (int i = 0; i < num; i++) {
+                lcmOriginTimesteps[i] = (i + 1) * k - 1;
+            }
 
             // 2. Calculate the LCM inference timestep schedule.
             // TODO: 2.1 custom timestep schedules (not yet supported)
@@ -134,10 +138,10 @@ namespace Doji.AI.Diffusers {
             lcmOriginTimesteps = lcmOriginTimesteps.Reverse();
             // Select (approximately) evenly spaced indices from lcm_origin_timesteps.
             float[] inferenceIndices;
-            inferenceIndices = Linspace(0, lcmOriginTimesteps.Length, numInferenceSteps, endpoint: false);
+            inferenceIndices = numInferenceSteps == 1 ? new[] { 0f } : Linspace(0, lcmOriginTimesteps.Length, numInferenceSteps, endpoint: false);
             int[] inferenceIndicesI = inferenceIndices.Floor();
 
-            Timesteps = lcmOriginTimesteps.Gather(inferenceIndicesI);
+            Timesteps = Array.ConvertAll(inferenceIndicesI, i => lcmOriginTimesteps[i]);
 
             StepIndex = null;
             BeginIndex = null;

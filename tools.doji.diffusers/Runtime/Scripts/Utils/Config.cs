@@ -54,6 +54,8 @@ namespace Doji.AI.Diffusers {
                 return JsonConvert.DeserializeObject<TextEncoderConfig>(jo.ToString(), SpecifiedSubclassConversion);
             } else if (configType == "CLIPTextModelWithProjection" || configType == "Qwen3ForCausalLM") {
                 return JsonConvert.DeserializeObject<TextEncoderConfig>(jo.ToString(), SpecifiedSubclassConversion);
+            } else if (configType == "ControlNetModel") {
+                return JsonConvert.DeserializeObject<ControlNetConfig>(jo.ToString(), SpecifiedSubclassConversion);
             } else if (configType == "UNet2DConditionModel") {
                 return JsonConvert.DeserializeObject<UnetConfig>(jo.ToString(), SpecifiedSubclassConversion);
             } else if (configType == "Flux2Transformer2DModel") {

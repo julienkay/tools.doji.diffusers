@@ -189,8 +189,14 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads the VAE decoder of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<VaeDecoder> FromPretrainedAsync(ModelRepository files, BackendType backend) {
-            return IModel<VaeConfig>.FromPretrainedAsync<VaeDecoder>(files, "vae_decoder", backend);
+        internal static async Task<VaeDecoder> FromPretrainedAsync(ModelRepository files, BackendType backend) {
+            if (files.HasModel("vae_decoder")) {
+                return await IModel<VaeConfig>.FromPretrainedAsync<VaeDecoder>(files, "vae_decoder", backend);
+            }
+            // diffusers' own format: the encoder and the decoder in one file of the part vae.
+            var config = await files.ReadJsonAsync<VaeConfig>("vae/config.json");
+            string path = await files.GetSafetensorsFileAsync("vae");
+            return new VaeDecoder(DiffusersWeights.VaeDecoder(path, config), config, backend);
         }
 
         /// <summary>

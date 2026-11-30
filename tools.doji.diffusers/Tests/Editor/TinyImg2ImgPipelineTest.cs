@@ -91,14 +91,17 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         [Test]
-        public void Generate_RejectsAnImageNotAMultipleOfTheVaeScaleFactor() {
-            // The VAE of the tiny pipelines downsamples by 2.
-            using Tensor<float> input = new Tensor<float>(new TensorShape(1, 3, 31, 31));
-            Assert.Throws<System.NotImplementedException>(() => _pipeline.Generate(new Parameters() {
+        public void Generate_ResizesAnImageNotAMultipleOfTheVaeScaleFactor() {
+            // The VAE of the tiny pipelines downsamples by 2, so diffusers rounds 33 down to 32. (31 would round to 30:
+            // latents of 15, which the UNet of an ONNX export cannot upsample back to 15.)
+            using Tensor<float> input = new Tensor<float>(new TensorShape(1, 3, 33, 33));
+            var image = _pipeline.Generate(new Parameters() {
                 Prompt = TinyModels.Prompt,
                 Image = input,
                 NumInferenceSteps = Steps,
-            }));
+                Strength = Strength,
+            });
+            Assert.AreEqual(new TensorShape(1, 3, 32, 32), image.shape);
         }
     }
 

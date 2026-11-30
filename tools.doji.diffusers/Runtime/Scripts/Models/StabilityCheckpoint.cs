@@ -9,12 +9,12 @@ namespace Doji.AI.Diffusers {
     /// </summary>
     internal static class StabilityCheckpoint {
 
-        public static ModelFile Unet(string path, UnetConfig config) {
+        public static ModelFile Unet(string path, UnetConfig config, bool controlnetResiduals = false) {
             var graph = new FunctionalGraph();
             int layers = config.LayersPerBlock ?? 2;
             var w = new RenamedWeights(new SafetensorsWeights(path, graph),
                 name => StabilityNames.Unet(name, layers, b => UnetGraph.HasAttention(config.UpBlockTypes[b])));
-            return UnetGraph.Build(w, graph, config);
+            return UnetGraph.Build(w, graph, config, controlnetResiduals);
         }
 
         /// <summary>The VAE decoder: the latents (batch, latent_channels, h, w) in, the image out.</summary>

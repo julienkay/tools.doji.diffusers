@@ -46,3 +46,17 @@ python -m venv .venv-export
 4. `upload` uploads the exports and prints the commit of each repository. Put these commits in `PIPELINES`
    in the script and in `projects/Diffusers/ProjectSettings/Packages/tools.doji.model-hub/model-hub-manifest.json`.
    Then run `references` without `--onnx-root` to make the data from the uploaded files.
+
+## Pipelines in diffusers' own format
+
+`make_tiny_safetensors.py` builds the Marigold depth and SDXL ControlNet pipelines in diffusers' own format
+(`.safetensors`), which the package builds in C#, and their reference data:
+
+```powershell
+.venv/Scripts/python make_tiny_safetensors.py save <work>/safetensors
+.venv/Scripts/python make_tiny_safetensors.py references <work>/safetensors
+.venv/Scripts/python make_tiny_safetensors.py upload <work>/safetensors
+```
+
+To run the tests on the saved folders before the upload, set the environment variable `DOJI_TINY_SAFETENSORS` to
+`<work>/safetensors` for the Unity process: `TinyModels` then loads them from there.

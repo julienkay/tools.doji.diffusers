@@ -94,6 +94,45 @@ namespace Doji.AI.Diffusers {
                 $"Select one of them in Window > AI Model Hub.", onnx);
         }
 
+        /// <summary>
+        /// Whether the project has the ONNX or <c>.sentis</c> model of a part (<see cref="GetModelPath(string)"/>).
+        /// </summary>
+        public bool HasModel(string part) => Has($"{part}/model.sentis") || Has($"{part}/model.onnx");
+
+        /// <summary>
+        /// The weights file names of a part in diffusers' own format, in the order a load prefers them: the float16
+        /// variant first, because the weights become float16 on the device anyway and the file is half the size.
+        /// </summary>
+        private static readonly string[] SafetensorsNames = {
+            "diffusion_pytorch_model.fp16.safetensors", "model.fp16.safetensors",
+            "diffusion_pytorch_model.safetensors", "model.safetensors",
+        };
+
+        /// <summary>
+        /// The <c>.safetensors</c> weights of a part of a repository in diffusers' own format, for example
+        /// <c>unet/diffusion_pytorch_model.safetensors</c>, or null when it has none. A null
+        /// <paramref name="part"/> looks in the root of the repository, as for a ControlNet.
+        /// </summary>
+        internal static string GetSafetensorsPath(string part, Func<string, bool> has) {
+            string folder = part == null ? "" : part + "/";
+            foreach (string name in SafetensorsNames) {
+                if (has(folder + name)) {
+                    return folder + name;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The local path of the <c>.safetensors</c> weights of a part (<see cref="GetSafetensorsPath"/>).
+        /// </summary>
+        public Task<string> GetSafetensorsFileAsync(string part) {
+            string path = GetSafetensorsPath(part, Has) ?? throw new FileNotFoundException(
+                $"The diffusion model '{ModelId}' has no ONNX, .sentis or .safetensors model of '{part ?? "the model"}' in this project. " +
+                $"Select one in Window > AI Model Hub.");
+            return GetFilePathAsync(path);
+        }
+
         public Task<string> ReadTextAsync(string repoPath) {
             return _sync
                 ? Task.FromResult(_repo.ReadText(repoPath))

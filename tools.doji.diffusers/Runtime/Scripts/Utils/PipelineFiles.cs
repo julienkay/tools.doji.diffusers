@@ -26,7 +26,8 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Applies the rules of the pipeline loaders: the parts of <c>model_index.json</c>, the json and txt files of each
         /// part, and <c>{part}/model.sentis</c>, else <c>{part}/model.onnx</c>
-        /// (<see cref="ModelRepository.GetModelPath"/>). The <c>vae_encoder</c> only for img2img and Marigold.
+        /// (<see cref="ModelRepository.GetModelPath"/>), else the <c>.safetensors</c> weights of diffusers' own format
+        /// (<see cref="ModelRepository.GetSafetensorsPath"/>). The <c>vae_encoder</c> only for img2img and Marigold.
         /// </summary>
         internal static IReadOnlyList<string> Select(IReadOnlyList<string> files, string modelIndex, bool img2img, IReadOnlyCollection<string> passedParts) {
             var index = JObject.Parse(modelIndex);
@@ -42,7 +43,8 @@ namespace Doji.AI.Diffusers {
                 }
                 selected.AddRange(files.Where(f => IsSmallFileOf(f, part)));
                 // Null for a part without a model, for example a tokenizer or a scheduler.
-                string model = new[] { $"{part}/model.sentis", $"{part}/model.onnx" }.FirstOrDefault(all.Contains);
+                string model = new[] { $"{part}/model.sentis", $"{part}/model.onnx" }.FirstOrDefault(all.Contains)
+                    ?? ModelRepository.GetSafetensorsPath(part, all.Contains);
                 if (model != null) {
                     selected.Add(model);
                 }

@@ -57,7 +57,8 @@ namespace Doji.AI.Diffusers {
                 predOriginalSample = Ops.Add(Ops.Mul(modelOutput, -sigma / MathF.Sqrt(MathF.Pow(sigma, 2f) + 1f)),
                     Ops.Div(sample, MathF.Pow(sigma, 2f) + 1f));
             } else if (PredictionType == Prediction.Sample) {
-                throw new NotImplementedException("'PredictionType' not implemented yet: sample");
+                // diffusers raises NotImplementedError here; this follows EulerDiscreteScheduler
+                predOriginalSample = modelOutput;
             } else {
                 throw new ArgumentException($"Invalid PredictionType: {PredictionType}");
             }

@@ -55,6 +55,18 @@ Models are delivered by [AI Model Hub] (`tools.doji.model-hub`), which is instal
   var pipe = StableDiffusionXLPipeline.FromSingleFile("RunDiffusion/Juggernaut-XI-v11",
       "Juggernaut-XI-byRunDiffusion.safetensors", config: "RunDiffusion/Juggernaut-XI-v11");
   ```
+- A part without a `.sentis` or `.onnx` file loads from the `.safetensors` weights of diffusers' own format, for example `unet/diffusion_pytorch_model.fp16.safetensors`. The pipeline builds the model in C#; nothing is converted. This works for the Stable Diffusion, SDXL, ControlNet and Marigold parts.
+- SDXL with ControlNet takes a `ControlNetModel` in diffusers' own format and the SDXL weights in diffusers' own format or as one Stability AI checkpoint. The conditioning image is a tensor in [0, 1] of shape (1, 3, height, width):
+  ```csharp
+  var controlnet = ControlNetModel.FromPretrained("diffusers/controlnet-canny-sdxl-1.0");
+  var pipe = StableDiffusionXLControlNetPipeline.FromPretrained("stabilityai/stable-diffusion-xl-base-1.0", controlnet);
+  var image = pipe.Generate(new Parameters { Prompt = "a cat", Image = cannyEdges, ControlnetConditioningScale = 0.5f });
+  ```
+- Marigold estimates depth from an image in [0, 1] of shape (1, 3, height, width), for example with `prs-eth/marigold-depth-v1-1`. The result is a depth map in [0, 1] of shape (1, 1, height, width):
+  ```csharp
+  var marigold = MarigoldDepthPipeline.FromPretrained("prs-eth/marigold-depth-v1-1");
+  var depth = marigold.Generate(image, ensembleSize: 5);
+  ```
 - A path of a folder on this device loads from that folder, as `from_pretrained(path)` does in diffusers, without a manifest. AI Model Hub does not convert ONNX files of a folder, so the folder needs `.sentis` files.
 - Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say. Batch mode and players do not show the prompt: a missing model fails with the manifest entry to add.
 
@@ -114,7 +126,8 @@ Some things that might be worked on next are:
   - [ ] inpaint,
   - [ ] upscale,
   - [ ] depth2img
-  - [ ] marigold
+  - [x] marigold depth
+  - [x] ControlNet (SDXL)
 - [x] async pipeline methods (sliced inference)
 - [ ] support multiple images per prompt
 - [ ] write some documentation

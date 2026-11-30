@@ -7,8 +7,8 @@ namespace Doji.AI.Diffusers {
     /// <summary>
     /// The CLIP text encoders of transformers, <c>CLIPTextModel</c> and <c>CLIPTextModelWithProjection</c>, from weights
     /// with the tensor names of transformers. The input is <c>input_ids</c>. The outputs keep the order the pipelines
-    /// read from the ONNX exports: <c>text_embeds</c> (with projection only), then the hidden states of the
-    /// second-to-last layer, then <c>last_hidden_state</c>.
+    /// read from the ONNX exports: <c>text_embeds</c> (with projection only), <c>last_hidden_state</c>, then the hidden
+    /// states of the last two layers, so output -2 is the second-to-last layer that SDXL reads.
     /// </summary>
     internal static class ClipTextGraph {
 
@@ -65,8 +65,9 @@ namespace Doji.AI.Diffusers {
                 var pooled = last.Gather(1, end).Reshape(new[] { -1, hidden });
                 graph.AddOutput(w.MatMul(pooled, "text_projection.weight"), "text_embeds");
             }
-            graph.AddOutput(penultimate, "hidden_states_penultimate");
             graph.AddOutput(last, "last_hidden_state");
+            graph.AddOutput(penultimate, "hidden_states_penultimate");
+            graph.AddOutput(x, "hidden_states_last");
             return w.Compile();
         }
     }

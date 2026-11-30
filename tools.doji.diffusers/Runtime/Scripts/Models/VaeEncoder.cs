@@ -13,6 +13,15 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// A model whose weights stay in <paramref name="file"/> until its worker needs them. It disposes the file.
+        /// Its only output is the latent mean.
+        /// </summary>
+        internal VaeEncoder(ModelFile file, VaeConfig config, BackendType backend = BackendType.GPUCompute)
+            : base(file, backend, layersPerFrame: 50) {
+            Config = config ?? new VaeConfig();
+        }
+
+        /// <summary>
         /// Encodes the image into the mean of its latent distribution.
         /// </summary>
         public Tensor<float> Execute(Tensor<float> sample) {
@@ -53,9 +62,15 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Loads the VAE encoder of a diffusion model through AI Model Hub.
         /// </summary>
-        internal static Task<VaeEncoder> FromPretrainedAsync(ModelRepository files, BackendType backend) {
-            // The encoder changes its model to output the latent mean, so it needs the weights in memory.
-            return IModel<VaeConfig>.FromPretrainedAsync<VaeEncoder>(files, "vae_encoder", backend, inMemory: true);
+        internal static async Task<VaeEncoder> FromPretrainedAsync(ModelRepository files, BackendType backend) {
+            if (files.HasModel("vae_encoder")) {
+                // The encoder changes its model to output the latent mean, so it needs the weights in memory.
+                return await IModel<VaeConfig>.FromPretrainedAsync<VaeEncoder>(files, "vae_encoder", backend, inMemory: true);
+            }
+            // diffusers' own format: the encoder and the decoder in one file of the part vae.
+            var config = await files.ReadJsonAsync<VaeConfig>("vae/config.json");
+            string path = await files.GetSafetensorsFileAsync("vae");
+            return new VaeEncoder(DiffusersWeights.VaeEncoder(path, config), config, backend);
         }
     }
 }

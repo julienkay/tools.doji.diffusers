@@ -1,66 +1,46 @@
 using Doji.AI.Transformers;
 using System;
+using System.Collections.Generic;
 using System.Linq;
-using Unity.InferenceEngine;
-using UnityEngine;
 using System.Threading.Tasks;
+using Unity.InferenceEngine;
 
 namespace Doji.AI.Diffusers {
 
-    public enum ResampleMethod { Nearest, NearestExact, Bilinear, Bicubic, Area }
-
     /// <summary>
-    /// Struct with arguments for precise ensembling control.
+    /// The options of the ensembling of <see cref="MarigoldDepthPipeline"/>, diffusers' <c>ensembling_kwargs</c>.
     /// </summary>
-    public struct EnsemblingOptions {
+    [Serializable]
+    public class EnsemblingOptions {
 
         public enum ReductionMethod { Median, Mean }
 
-        /// <summary>
-        /// Defines the ensembling function applied in every pixel location.
-        /// </summary>
-        public ReductionMethod Reduction;
+        /// <summary>The ensembling function applied in every pixel location.</summary>
+        public ReductionMethod Reduction { get; set; } = ReductionMethod.Median;
 
-        /// <summary>
-        /// Strength of the regularizer that pulls the aligned predictions to the unit range from 0 to 1.
-        /// </summary>
-        public float RegularizerStrength;
+        /// <summary>Strength of the regularizer that pulls the aligned predictions to the unit range from 0 to 1.</summary>
+        public float RegularizerStrength { get; set; } = 0.02f;
 
-        /// <summary>
-        /// Maximum number of the alignment solver steps.
-        /// </summary>
-        public int MaxIter;
+        /// <summary>Maximum number of the alignment solver steps.</summary>
+        public int MaxIter { get; set; } = 2;
 
-        /// <summary>
-        /// Alignment solver tolerance. The solver stops when the tolerance is reached.
-        /// </summary>
-        public float Tol;
+        /// <summary>Alignment solver tolerance. The solver stops when the tolerance is reached.</summary>
+        public float Tol { get; set; } = 1e-3f;
 
-        /// <summary>
-        /// Resolution at which the alignment is performed. <see langword="null"/> matches the <see cref="Parameters.ProcessingResolution"/>.
-        /// </summary>
-        public int? MaxRes;
-
-        public EnsemblingOptions(
-            ReductionMethod reduction = ReductionMethod.Median,
-            float regularizerStrength = 0.02f,
-            int maxIter = 2,
-            float tol = 1e-3f,
-            int? maxRes = null)
-        {
-            Reduction = reduction;
-            RegularizerStrength = regularizerStrength;
-            MaxIter = maxIter;
-            Tol = tol;
-            MaxRes = maxRes;
-        }
+        /// <summary>Resolution at which the alignment is performed. Null aligns at the processing resolution.</summary>
+        public int? MaxRes { get; set; } = 1024;
     }
 
     /// <summary>
-    /// Pipeline for monocular depth estimation using Marigold
-    /// <seealso href="https://marigoldmonodepth.github.io"/>
+    /// Monocular depth estimation with Marigold, diffusers' <c>MarigoldDepthPipeline</c>, for example
+    /// <c>prs-eth/marigold-depth-v1-1</c>. See <see href="https://marigoldmonodepth.github.io"/>.
     /// </summary>
-    public partial class MarigoldDepthPipeline : DiffusionPipeline, IDisposable {
+    /// <remarks>
+    /// <see cref="DiffusionPipeline.Generate(Parameters)"/> returns the depth predictions in [0, 1], of shape
+    /// (images, 1, height, width): diffusers' <c>prediction</c> with <c>output_type="pt"</c>. The models load from
+    /// weights in diffusers' own format.
+    /// </remarks>
+    public partial class MarigoldDepthPipeline : DiffusionPipeline {
 
         private MarigoldPipelineConfig _config;
         public override PipelineConfig Config {
@@ -68,42 +48,30 @@ namespace Doji.AI.Diffusers {
             protected set { _config = value as MarigoldPipelineConfig; }
         }
 
-        public enum PredictionType { Depth, Normals }
+        public new MarigoldImageProcessor ImageProcessor { get; }
+
+        /// <summary>
+        /// The uncertainty of the last generation, of the shape of its prediction, when
+        /// <see cref="Parameters.OutputUncertainty"/> was set; otherwise null. It belongs to the pipeline: the next
+        /// generation frees it.
+        /// </summary>
+        public Tensor<float> Uncertainty { get; private set; }
+
+        private bool ScaleInvariant => _config?.ScaleInvariant ?? true;
+        private bool ShiftInvariant => _config?.ShiftInvariant ?? true;
 
 #pragma warning disable IDE1006 // Naming Styles
-
-        /* Parameters accessors for convenience
-         * only valid inside Generate() calls */
-
-        protected int ensembleSize { get => _parameters.EnsembleSize.Value; set => _parameters.EnsembleSize = value; }
-        protected int? processingResolution { get => _parameters.ProcessingResolution; set => _parameters.ProcessingResolution = value; }
-        protected bool matchInputResolution { get => _parameters.MatchInputResolution.Value; set => _parameters.MatchInputResolution = value; }
-        protected ResampleMethod resampleMethodInput { get => _parameters.ResampleMethodInput.Value; set => _parameters.ResampleMethodInput = value; }
-        protected ResampleMethod resampleMethod { get => _parameters.ResampleMethodOutput.Value; set => _parameters.ResampleMethodOutput = value; }
-        protected EnsemblingOptions ensemblingOptions { get => _parameters.EnsemblingOptions.Value; set => _parameters.EnsemblingOptions = value; }
-        protected bool outputUncertainty { get => _parameters.OutputUncertainty.Value; set => _parameters.OutputUncertainty = value; }
-
+        private int ensembleSize => _parameters.EnsembleSize.Value;
+        private int processingResolution => _parameters.ProcessingResolution.Value;
+        private bool matchInputResolution => _parameters.MatchInputResolution.Value;
+        private ResampleMethod resampleMethodInput => _parameters.ResampleMethodInput.Value;
+        private ResampleMethod resampleMethodOutput => _parameters.ResampleMethodOutput.Value;
+        private EnsemblingOptions ensemblingOptions => _parameters.EnsemblingOptions;
+        private bool outputUncertainty => _parameters.OutputUncertainty.Value;
+        private int marigoldBatchSize => _parameters.BatchSize.Value;
 #pragma warning restore IDE1006
 
-        /// <summary>
-        /// RGB latent scale factor
-        /// </summary>
-        private const float RGB_SCALE = 0.18215f;
-
-        /// <summary>
-        /// depth latent scale factor
-        /// </summary>
-        private const float DEPTH_SCALE = 0.18215f;
-
-        private int _steps;
-        private int _inputHeight;
-        private int _inputWidth;
-        private int _batchSize;
-        private int? _seed;
-        private System.Random _generator;
-
         private Tensor<float> _emptyTextEmbedding;
-        private new MarigoldImageProcessor ImageProcessor { get; set; }
 
         public MarigoldDepthPipeline(
             VaeEncoder vaeEncoder,
@@ -114,326 +82,376 @@ namespace Doji.AI.Diffusers {
             Unet unet,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend, vaeEncoder)
         {
+            if (vaeEncoder == null) {
+                throw new ArgumentNullException(nameof(vaeEncoder));
+            }
             ImageProcessor = new MarigoldImageProcessor(VaeScaleFactor);
         }
 
         public override Parameters GetDefaultParameters() {
             return new Parameters() {
-                NumInferenceSteps = _config.DefaultDenoisingSteps,
+                NumInferenceSteps = _config?.DefaultDenoisingSteps,
                 EnsembleSize = 1,
-                ProcessingResolution = _config.DefaultProcessingResolution,
+                ProcessingResolution = _config?.DefaultProcessingResolution,
                 MatchInputResolution = true,
                 ResampleMethodInput = ResampleMethod.Bilinear,
                 ResampleMethodOutput = ResampleMethod.Bilinear,
+                BatchSize = 1,
                 EnsemblingOptions = new EnsemblingOptions(),
-                OutputUncertainty = false
+                OutputUncertainty = false,
             };
         }
 
+        /// <summary>
+        /// Estimates the depth of <paramref name="image"/>.
+        /// </summary>
+        /// <param name="image">Images in [0, 1] of shape (batch, 1 or 3, height, width).</param>
+        /// <param name="numInferenceSteps">Null uses the default of the model.</param>
+        /// <param name="ensembleSize">The number of predictions to ensemble per image.</param>
+        /// <param name="processingResolution">The longer edge of the image the model sees; 0 for the size of
+        /// <paramref name="image"/>. Null uses the default of the model.</param>
         public Tensor<float> Generate(
             Tensor<float> image,
             int? numInferenceSteps = null,
             int ensembleSize = 1,
             int? processingResolution = null,
             bool matchInputResolution = true,
-            ResampleMethod resampleMethodInput = ResampleMethod.Bilinear,
-            ResampleMethod resampleMethodOutput = ResampleMethod.Bilinear,
-            EnsemblingOptions? ensemblingOptions = null,
-            bool outputUncertainty = false)
+            int? seed = null)
         {
-            Parameters p = new Parameters() {
+            return Generate(new Parameters() {
                 Image = image,
                 NumInferenceSteps = numInferenceSteps,
                 EnsembleSize = ensembleSize,
                 ProcessingResolution = processingResolution,
                 MatchInputResolution = matchInputResolution,
-                ResampleMethodInput = resampleMethodInput,
-                ResampleMethodOutput = resampleMethodOutput,
-                EnsemblingOptions = ensemblingOptions ?? new EnsemblingOptions(),
-                OutputUncertainty = outputUncertainty
-            };
-            return Generate(p);
-        }
-
-        protected override Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            InitGenerate(parameters);
-
-            // 2. Prepare empty text conditioning.
-            if (_emptyTextEmbedding == null) {
-                EncodeEmptyText();
-            }
-
-            // 3. Preprocess input images. This function loads input image or images of compatible dimensions `(H, W)`,
-            // optionally downsamples them to the `processing_resolution` `(PH, PW)`, where
-            // `max(PH, PW) == processing_resolution`, and pads the dimensions to `(PPH, PPW)` such that these values are
-            // divisible by the latent space downscaling factor (typically 8 in Stable Diffusion). The default value `None`
-            // of `processing_resolution` resolves to the optimal value from the model config. It is a recommended mode of
-            // operation and leads to the most reasonable results. Using the native image resolution or any other processing
-            // resolution can lead to loss of either fine details or global context in the output predictions.
-            (var processed, var padding, var original_resolution) = ImageProcessor.Preprocess(
-                image, processingResolution, resampleMethodInput
-            ); // [N,3,PPH,PPW]
-            image = processed;
-
-            // 4. Encode input image into latent space. At this step, each of the `N` input images is represented with `E`
-            // ensemble members. Each ensemble member is an independent diffused prediction, just initialized independently.
-            // Latents of each such predictions across all input images and all ensemble members are represented in the
-            // `pred_latent` variable. The variable `image_latent` is of the same shape: it contains each input image encoded
-            // into latent space and replicated `E` times. The latents can be either generated (see `generator` to ensure
-            // reproducibility), or passed explicitly via the `latents` argument. The latter can be set outside the pipeline
-            // code. For example, in the Marigold-LCM video processing demo, the latents initialization of a frame is taken
-            // as a convex combination of the latents output of the pipeline for the previous frame and a newly-sampled
-            // noise. This behavior can be achieved by setting the `output_latent` argument to `True`. The latent space
-            // dimensions are `(h, w)`. Encoding into latent space happens in batches of size `batch_size`.
-            // Model invocation: self.vae.encoder.
-            (var image_latent, var pred_latent) = PrepareLatents(); // [N*E,4,h,w], [N*E,4,h,w]
-
-            var batchEmptyTextEmbedding = batchSize > 1 ?
-                _ops.Repeat(_emptyTextEmbedding, batchSize, 0) :
-                _emptyTextEmbedding;
-
-            // 5. Process the denoising loop. All `N * E` latents are processed sequentially in batches of size `batch_size`.
-            // The unet model takes concatenated latent spaces of the input image and the predicted modality as an input, and
-            // outputs noise for the predicted modality's latent space. The number of denoising diffusion steps is defined by
-            // `num_inference_steps`. It is either set directly, or resolves to the optimal value specific to the loaded
-            // model.
-            // Model invocation: self.unet.
-            Tensor<float> predLatents;
-
-            int numImages = 1;
-            for (int i = 0; i < numImages * ensembleSize; i += batchSize) {
-
-
-                i++;
-            }
-
-            return Task.FromResult<Tensor<float>>(null);
-        }
-
-        private (Tensor<float>, Tensor<float>) PrepareLatents() {
-            Tensor<float> initLatents = VaeEncoder.Execute(image);
-            Tensor<float> imageLatents = _ops.Mul(initLatents, VaeDecoder.Config.ScalingFactor.Value);
-            imageLatents = _ops.RepeatInterleave(imageLatents, ensembleSize, dim: 0); // [N*E,4,h,w]
-
-            var predLatent = latents;
-            predLatent ??= _ops.RandomNormal(imageLatents.shape, 0, 1, seed.Value); // [N*E,4,h,w]
-            return (imageLatents, predLatent);
+                Seed = seed,
+            });
         }
 
         protected override void CheckInputs() {
-            base.CheckInputs();
-            if (ensembleSize > 1) {
-                throw new ArgumentException($"{nameof(ensembleSize)} must be positive, was {ensembleSize}.");
+            if (_parameters.NumInferenceSteps == null) {
+                throw new ArgumentException("`num_inference_steps` is not specified and could not be resolved from the model config.");
+            }
+            if (numInferenceSteps < 1) {
+                throw new ArgumentException("`num_inference_steps` must be positive.");
+            }
+            if (ensembleSize < 1) {
+                throw new ArgumentException("`ensemble_size` must be positive.");
             }
             if (ensembleSize == 2) {
-                Debug.LogWarning("{nameof(ensembleSize) == 2 results are similar to no ensembling." +
-                    "Consider increasing the value to at least 3.");
-            }
-            if (ensembleSize > 1 && _config.ScaleInvariant  || _config.ShiftInvariant) {
-                throw new NotImplementedException("Ensembling not yet implemented.");
+                UnityEngine.Debug.LogWarning("`ensemble_size` == 2 results are similar to no ensembling (1); consider increasing the value to at least 3.");
             }
             if (ensembleSize == 1 && outputUncertainty) {
-                throw new ArgumentException($"Computing uncertainty by setting '{nameof(outputUncertainty)}=True` also requires setting `{nameof(ensembleSize)}` greater than 1.");
+                throw new ArgumentException("Computing uncertainty by setting `output_uncertainty=True` also requires setting `ensemble_size` greater than 1.");
             }
-            if (processingResolution == null) {
-                throw new ArgumentException($"`{nameof(processingResolution)}` is not specified and could not be resolved from the model config.");
+            if (_parameters.ProcessingResolution == null) {
+                throw new ArgumentException("`processing_resolution` is not specified and could not be resolved from the model config.");
             }
-            if (processingResolution.Value < 0) {
-                throw new ArgumentException($"`{nameof(processingResolution)}` must be non-negative: 0 for native resolution, or any positive value for downsampled processing.");
+            if (processingResolution < 0) {
+                throw new ArgumentException("`processing_resolution` must be non-negative: 0 for native resolution, or any positive value for downsampled processing.");
             }
-            if (processingResolution.Value % VaeScaleFactor != 0) {
-                throw new ArgumentException($"`{nameof(processingResolution)}` must be a multiple of {VaeScaleFactor}.");
+            if (processingResolution % VaeScaleFactor != 0) {
+                throw new ArgumentException($"`processing_resolution` must be a multiple of {VaeScaleFactor}.");
+            }
+            if (marigoldBatchSize < 1) {
+                throw new ArgumentException("`batch_size` must be positive.");
+            }
+            if (latents != null && seed != null) {
+                throw new ArgumentException("`latents` and `seed` cannot be used together.");
+            }
+            if (image == null) {
+                throw new ArgumentException($"Please provide an 'image' parameter to estimate depth with a {GetType().Name}.");
             }
         }
 
-        public Tensor<float> Generate(
-            Texture2D inputImage,
-            int processingRes = 768,
-            bool matchInputRes = true,
-            int denoisingSteps = 10,
-            int ensembleSize = 10,
-            int batchSize = 0,
-            string colorMap = "Spectral")
-        {
-            if (inputImage == null) {
-                throw new ArgumentNullException(nameof(inputImage));
-            }
-            //TODO: do any image resizing + normalization
+        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
+            Uncertainty = null;
+            InitGenerate(parameters);
+            int batch = marigoldBatchSize;
 
-            using Tensor<float> input = TextureConverter.ToTensor(inputImage);
-            var x = Generate(input, inputImage.width, inputImage.height, processingRes, matchInputRes, denoisingSteps, ensembleSize, batchSize, colorMap);
-
-            throw new NotImplementedException();
-        }
-
-        /// <summary>
-        /// Run depth estimation.
-        /// </summary>
-        /// <remarks>
-        /// No support for batch generation / ensembling yet.
-        /// </remarks>
-        /// <param name="inputImage"></param>
-        /// <param name="height"></param>
-        /// <param name="width"></param>
-        /// <param name="processingRes"></param>
-        /// <param name="matchInputRes"></param>
-        /// <param name="denoisingSteps"></param>
-        /// <param name="ensembleSize"></param>
-        /// <param name="batchSize"></param>
-        /// <param name="colorMap"></param>
-        /// <returns></returns>
-        public Tensor<float> Generate(
-            Tensor<float> inputImage,
-            int height,
-            int width,
-            int processingRes = 768,
-            bool matchInputRes = true,
-            int denoisingSteps = 10,
-            int ensembleSize = 10,
-            int batchSize = 0,
-            string colorMap = "Spectral",
-            int? seed = null,
-            Tensor<float> latents = null)
-        {
-            if (inputImage== null) {
-                throw new ArgumentNullException(nameof(inputImage));
-            }
-
-            _steps = denoisingSteps;
-            _inputHeight = height;
-            _inputWidth = width;
-            _generator = null;
-            if (latents == null && _seed == null) {
-                _generator = new System.Random();
-                _seed = _generator.Next();
-            }
-
-            //TODO: check inputs
-            //TODO: Resize image + make sure it's normalized
-            Tensor<float> rgb = inputImage;
-
-            // ----------------- Predicting depth -----------------
-            // Batch repeated input image
-            Tensor duplicatedRgb = _ops.Repeat(rgb, ensembleSize, -1); //TODO: check if this is the correct way to implement (torch.stack([rgb] * 10))?
-            if (batchSize > 0) {
-                _batchSize = batchSize;
-            } else {
-                int inputRes = Max(rgb.shape, 1);
-                _batchSize = FindBatchSize(ensembleSize, inputRes);
-            }
-
-            //TODO: actually implement estimating in batches + ensembling
-
-            return SingleInfer(rgb);
-        }
-
-        /// <summary>
-        /// Perform an individual depth prediction without ensembling.
-        /// </summary>
-        private Tensor<float> SingleInfer(Tensor<float> rgb) {
-            // set timesteps
-            Scheduler.SetTimesteps(_steps);
-
-            // encode image
-            var rgbLatent = EncodeRGB(rgb);
-
-            // initial depth map (noise)
-            int seed = new System.Random().Next();
-            var latentsShape = new TensorShape(_batchSize, 4, _inputHeight, _inputWidth);
-            var latents = _ops.RandomNormal(latentsShape, 0, 1, seed);
-            Tensor<float> depthLatents = latents;
-
-            // batched empty text embedding
+            // Empty text conditioning.
             if (_emptyTextEmbedding == null) {
-                EncodeEmptyText();
-            }
-            var batchEmptyTextEmbed = _emptyTextEmbedding;
-            // batch_empty_text_embed = self.empty_text_embed.repeat((rgb_latent.shape[0], 1, 1))  # [B, 2, 1024]
-
-            foreach (float t in Scheduler.Timesteps) {
-                using Tensor timestep = Unet.CreateTimestep(new TensorShape(_batchSize), t);
-
-                var unetInput = _ops.Concatenate(rgbLatent, depthLatents, 1); // this order is important
-                // predict the noise residual
-                var noisePred = Unet.Execute(unetInput, timestep, batchEmptyTextEmbed);
-
-                // compute the previous noisy sample x_t -> x_t-1
-                var stepArgs = new Scheduler.StepArgs(noisePred, t, depthLatents, generator: _generator);
-                var schedulerOutput = Scheduler.Step(stepArgs);
-                depthLatents = schedulerOutput.PrevSample;
+                await EncodeEmptyTextAsync(sync);
             }
 
-            var depth = DecodeDepth(depthLatents);
+            // Preprocess: normalize, resize to the processing resolution, pad to the VAE scale factor.
+            var (processedCpu, padding, originalResolution) = ImageProcessor.Preprocess(image, processingResolution, resampleMethodInput);
+            Tensor<float> processed = _ops.NewTensor(processedCpu.shape, processedCpu.DownloadToArray());
+            processedCpu.Dispose();
+            int numImages = processed.shape[0];
 
-            // clip prediction
-            depth = _ops.Clip(depth, -1.0f, 1.0f);
-            // shift to [0, 1]
-            depth = _ops.Mad(depth, 0.5f, 0.5f);
+            // Encode the image into latent space, ensembleSize times, and start from noise (or the given latents).
+            var (imageLatent, predLatent) = await PrepareLatentsAsync(processed, batch, sync); // [N*E,4,h,w]
+            Tensor<float> batchEmptyTextEmbedding = _ops.Repeat(_emptyTextEmbedding, batch, axis: 0);
 
-            return depth;
+            // Denoise all N*E latents, batchSize at a time.
+            var predLatents = new List<Tensor<float>>();
+            for (int i = 0; i < numImages * ensembleSize; i += batch) {
+                int end = Math.Min(i + batch, numImages * ensembleSize);
+                Tensor<float> batchImageLatent = _ops.Split(imageLatent, 0, i, end);
+                Tensor<float> batchPredLatent = _ops.Split(predLatent, 0, i, end);
+                int effectiveBatchSize = end - i;
+                Tensor<float> text = _ops.Split(batchEmptyTextEmbedding, 0, 0, effectiveBatchSize);
+
+                Scheduler.SetTimesteps(numInferenceSteps);
+                foreach (float t in Scheduler.Timesteps) {
+                    Tensor<float> batchLatent = _ops.Concat(batchImageLatent, batchPredLatent, axis: 1);
+                    using Tensor timestep = Unet.CreateTimestep(new TensorShape(effectiveBatchSize), t);
+                    _ops.ExecuteCommandBufferAndClear();
+                    Tensor<float> noise = await Unet.ExecuteAsync(batchLatent, timestep, text, sync: sync);
+                    batchPredLatent = Scheduler.Step(new Scheduler.StepArgs(noise, t, batchPredLatent, generator: generator)).PrevSample;
+                }
+                predLatents.Add(batchPredLatent);
+            }
+            predLatent = predLatents.Count == 1 ? predLatents[0] : (Tensor<float>)_ops.Concat(predLatents, axis: 0);
+
+            // Decode, batchSize at a time.
+            var predictions = new List<Tensor<float>>();
+            for (int i = 0; i < predLatent.shape[0]; i += batch) {
+                predictions.Add(await DecodePredictionAsync(_ops.Split(predLatent, 0, i, Math.Min(i + batch, predLatent.shape[0])), sync));
+            }
+            Tensor<float> decoded = predictions.Count == 1 ? predictions[0] : (Tensor<float>)_ops.Concat(predictions, axis: 0);
+            _ops.ExecuteCommandBufferAndClear();
+
+            // On the CPU: remove the padding, ensemble, and resize to the input.
+            TensorShape decodedShape = decoded.shape;
+            ImageArray prediction = MarigoldImageProcessor.UnpadImage(
+                new ImageArray(decodedShape[0], decodedShape[1], decodedShape[2], decodedShape[3], decoded.DownloadToArray()), padding);
+            ImageArray uncertainty = null;
+            if (ensembleSize > 1) {
+                (prediction, uncertainty) = EnsembleAll(prediction, numImages);
+            }
+            if (matchInputResolution) {
+                prediction = MarigoldImageProcessor.ResizeAntialias(prediction, originalResolution.height, originalResolution.width, resampleMethodOutput, isAA: false);
+                if (uncertainty != null) {
+                    uncertainty = MarigoldImageProcessor.ResizeAntialias(uncertainty, originalResolution.height, originalResolution.width, resampleMethodOutput, isAA: false);
+                }
+            }
+            if (uncertainty != null) {
+                Uncertainty = _ops.NewTensor(new TensorShape(uncertainty.N, uncertainty.C, uncertainty.H, uncertainty.W), uncertainty.Data);
+            }
+            return _ops.NewTensor(new TensorShape(prediction.N, prediction.C, prediction.H, prediction.W), prediction.Data);
+        }
+
+        /// <summary>The empty prompt, encoded once and kept by the pipeline.</summary>
+        private async Task EncodeEmptyTextAsync(bool sync) {
+            int[] ids = Tokenizer.Encode("", padding: Padding.None, maxLength: Tokenizer.ModelMaxLength, truncation: Truncation.LongestFirst)
+                .InputIds.ToArray();
+            using var inputIds = new Tensor<int>(new TensorShape(1, ids.Length), ids);
+            await TextEncoder.ExecuteAsync(inputIds, sync);
+            _emptyTextEmbedding = TextEncoder.CopyOutput(0) as Tensor<float>;
         }
 
         /// <summary>
-        /// Encode text embedding for empty prompt.
+        /// diffusers' <c>prepare_latents</c>: the latent mode of each image times the scaling factor, repeated for each
+        /// ensemble member, and the noise to denoise.
         /// </summary>
-        private void EncodeEmptyText() {
-            string prompt = "";
-            var textInputs = Tokenizer.Encode(
-                prompt,
-                padding: Padding.None,
-                maxLength: Tokenizer.ModelMaxLength,
-                truncation: Truncation.LongestFirst
-            );
-            int[] inputIds = textInputs.InputIds.ToArray();
-            using var textIdTensor = new Tensor<int>(new TensorShape(_batchSize, inputIds.Length), inputIds);
-            _emptyTextEmbedding = TextEncoder.Execute(textIdTensor)[0] as Tensor<float>;
-        }
-
-        private Tensor<float> EncodeRGB(Tensor<float> rgb) {
-            var h = VaeEncoder.Execute(rgb);
-            throw new NotImplementedException();
-            /*
-            moments = self.vae.quant_conv(h)
-            mean, logvar = torch.chunk(moments, 2, dim = 1)
-            # scale latent
-            rgb_latent = mean * self.rgb_latent_scale_factor
-            */
+        private async Task<(Tensor<float> imageLatent, Tensor<float> predLatent)> PrepareLatentsAsync(Tensor<float> processed, int batch, bool sync) {
+            var encoded = new List<Tensor<float>>();
+            for (int i = 0; i < processed.shape[0]; i += batch) {
+                Tensor<float> slice = _ops.Split(processed, 0, i, Math.Min(i + batch, processed.shape[0]));
+                _ops.ExecuteCommandBufferAndClear();
+                encoded.Add(_ops.Mul(await VaeEncoder.ExecuteAsync(slice, sync), VaeScalingFactor));
+            }
+            Tensor<float> imageLatent = encoded.Count == 1 ? encoded[0] : (Tensor<float>)_ops.Concat(encoded, axis: 0);
+            if (ensembleSize > 1) {
+                // repeat_interleave along the batch.
+                TensorShape shape = imageLatent.shape;
+                int length = shape.length / shape[0];
+                Tensor<float> expanded = _ops.Expand(_ops.Reshape(imageLatent, new TensorShape(shape[0], 1, length)), new TensorShape(shape[0], ensembleSize, length));
+                imageLatent = _ops.Reshape(expanded, new TensorShape(shape[0] * ensembleSize, shape[1], shape[2], shape[3]));
+            }
+            if (latents == null) {
+                return (imageLatent, _ops.RandomNormal(imageLatent.shape, 0, 1, seed.Value));
+            }
+            if (latents.shape != imageLatent.shape) {
+                throw new ArgumentException($"`latents` has unexpected shape={latents.shape} expected={imageLatent.shape}.");
+            }
+            return (imageLatent, latents);
         }
 
         /// <summary>
-        /// Decode depth latent into depth map.
+        /// diffusers' <c>decode_prediction</c>: the mean of the decoded channels, clipped to [-1, 1] and shifted to [0, 1].
         /// </summary>
-        private Tensor<float> DecodeDepth(Tensor<float> depthLatents) {
-            // scale latent
-            depthLatents = _ops.Div(depthLatents, DEPTH_SCALE);
-            // decode
-            throw new NotImplementedException();
-
-            /*
-            z = self.vae.post_quant_conv(depth_latent)
-            stacked = self.vae.decoder(z)
-            # mean of output channels
-            depth_mean = stacked.mean(dim = 1, keepdim = True)
-            return depth_mean
-            */
+        private async Task<Tensor<float>> DecodePredictionAsync(Tensor<float> predLatent, bool sync) {
+            Tensor<float> scaled = _ops.Div(predLatent, VaeScalingFactor);
+            _ops.ExecuteCommandBufferAndClear();
+            Tensor<float> prediction = await VaeDecoder.ExecuteAsync(scaled, sync);
+            prediction = _ops.ReduceMean(prediction, new[] { 1 }, keepDim: true);
+            prediction = _ops.Clip(prediction, -1.0f, 1.0f);
+            return _ops.Div(_ops.Add(prediction, 1.0f), 2.0f);
         }
 
-        private static int Max(TensorShape shape, int startAxis) {
-            int max = -1;
-            for (int i = startAxis; i < shape.length; i++) {
-                max = Math.Max(max, shape[i]);
+        private (ImageArray prediction, ImageArray uncertainty) EnsembleAll(ImageArray prediction, int numImages) {
+            int plane = prediction.H * prediction.W;
+            var depth = new ImageArray(numImages, 1, prediction.H, prediction.W);
+            var uncertainty = outputUncertainty ? new ImageArray(numImages, 1, prediction.H, prediction.W) : null;
+            for (int n = 0; n < numImages; n++) {
+                var members = new ImageArray(ensembleSize, 1, prediction.H, prediction.W);
+                Array.Copy(prediction.Data, n * ensembleSize * plane, members.Data, 0, ensembleSize * plane);
+                var (d, u) = EnsembleDepth(members, ScaleInvariant, ShiftInvariant, outputUncertainty, ensemblingOptions ?? new EnsemblingOptions());
+                Array.Copy(d, 0, depth.Data, n * plane, plane);
+                if (uncertainty != null) {
+                    Array.Copy(u, 0, uncertainty.Data, n * plane, plane);
+                }
             }
-            return max;
+            return (depth, uncertainty);
         }
 
-        private int FindBatchSize(int ensembleSize, int inputRes) {
-            return 1;
-            //TOOD: implement batches > 1
+        /// <summary>
+        /// diffusers' <c>ensemble_depth</c>: aligns the scale and shift of the predictions of one image with each other,
+        /// combines them per pixel, and normalizes the result to [0, 1]. The alignment minimizes the same cost with
+        /// the same BFGS solver, computed in double precision.
+        /// </summary>
+        /// <param name="depth">The predictions of one image, shape (ensemble, 1, height, width).</param>
+        internal static (float[] depth, float[] uncertainty) EnsembleDepth(ImageArray depth, bool scaleInvariant, bool shiftInvariant,
+            bool outputUncertainty, EnsemblingOptions options)
+        {
+            if (!scaleInvariant && shiftInvariant) {
+                throw new ArgumentException("Pure shift-invariant ensembling is not supported.");
+            }
+            int e = depth.N;
+            bool shift = scaleInvariant && shiftInvariant;
+            bool median = options.Reduction == EnsemblingOptions.ReductionMethod.Median;
+
+            double[] param = null;
+            if (scaleInvariant || shiftInvariant) {
+                ImageArray toAlign = depth;
+                if (options.MaxRes is int maxRes && Math.Max(depth.H, depth.W) > maxRes) {
+                    toAlign = MarigoldImageProcessor.ResizeToMaxEdge(depth, maxRes, ResampleMethod.NearestExact);
+                }
+                double[] values = Array.ConvertAll(toAlign.Data, v => (double)v);
+                int pixels = toAlign.H * toAlign.W;
+                param = InitParam(values, e, pixels, shift);
+                double[] aligned = new double[values.Length];
+                double[] scratch = new double[e];
+                double[] reduced = new double[pixels];
+                double Cost(double[] p) {
+                    Align(values, p, e, pixels, shift, aligned);
+                    double cost = 0.0;
+                    for (int i = 0; i < e; i++) {
+                        for (int j = i + 1; j < e; j++) {
+                            double sum = 0.0;
+                            for (int k = 0; k < pixels; k++) {
+                                double diff = aligned[i * pixels + k] - aligned[j * pixels + k];
+                                sum += diff * diff;
+                            }
+                            cost += Math.Sqrt(sum / pixels);
+                        }
+                    }
+                    if (options.RegularizerStrength > 0) {
+                        Reduce(aligned, e, pixels, median, scratch, reduced);
+                        double errNear = Math.Abs(reduced.Min());
+                        double errFar = Math.Abs(1.0 - reduced.Max());
+                        cost += (errNear + errFar) * options.RegularizerStrength;
+                    }
+                    return cost;
+                }
+                param = Bfgs.Minimize(Cost, param, options.Tol, options.MaxIter);
+            }
+
+            int n = depth.H * depth.W;
+            double[] all = Array.ConvertAll(depth.Data, v => (double)v);
+            if (param != null) {
+                Align(all, param, e, n, shift, all);
+            }
+            double[] prediction = new double[n];
+            double[] uncertainty = outputUncertainty ? new double[n] : null;
+            double[] member = new double[e];
+            for (int k = 0; k < n; k++) {
+                for (int i = 0; i < e; i++) {
+                    member[i] = all[i * n + k];
+                }
+                if (median) {
+                    double m = Median(member);
+                    prediction[k] = m;
+                    if (uncertainty != null) {
+                        for (int i = 0; i < e; i++) {
+                            member[i] = Math.Abs(all[i * n + k] - m);
+                        }
+                        uncertainty[k] = Median(member);
+                    }
+                } else {
+                    double mean = member.Sum() / e;
+                    prediction[k] = mean;
+                    if (uncertainty != null) {
+                        // torch.std: the unbiased estimate.
+                        double sq = 0.0;
+                        foreach (double v in member) {
+                            sq += (v - mean) * (v - mean);
+                        }
+                        uncertainty[k] = Math.Sqrt(sq / (e - 1));
+                    }
+                }
+            }
+
+            double max = prediction.Max();
+            double min = shift ? prediction.Min() : 0.0;
+            double range = Math.Max(max - min, 1e-6);
+            var depthOut = new float[n];
+            for (int k = 0; k < n; k++) {
+                depthOut[k] = (float)((prediction[k] - min) / range);
+            }
+            float[] uncertaintyOut = uncertainty == null ? null : Array.ConvertAll(uncertainty, u => (float)(u / range));
+            return (depthOut, uncertaintyOut);
         }
+
+        private static double[] InitParam(double[] depth, int e, int pixels, bool shift) {
+            var param = new double[shift ? 2 * e : e];
+            for (int i = 0; i < e; i++) {
+                double min = double.PositiveInfinity, max = double.NegativeInfinity;
+                for (int k = 0; k < pixels; k++) {
+                    double v = depth[i * pixels + k];
+                    min = Math.Min(min, v);
+                    max = Math.Max(max, v);
+                }
+                if (shift) {
+                    double s = 1.0 / Math.Max(max - min, 1e-6);
+                    param[i] = s;
+                    param[e + i] = -s * min;
+                } else {
+                    param[i] = 1.0 / Math.Max(max, 1e-6);
+                }
+            }
+            return param;
+        }
+
+        private static void Align(double[] depth, double[] param, int e, int pixels, bool shift, double[] result) {
+            for (int i = 0; i < e; i++) {
+                double s = param[i];
+                double t = shift ? param[e + i] : 0.0;
+                for (int k = 0; k < pixels; k++) {
+                    result[i * pixels + k] = depth[i * pixels + k] * s + t;
+                }
+            }
+        }
+
+        private static void Reduce(double[] aligned, int e, int pixels, bool median, double[] scratch, double[] result) {
+            for (int k = 0; k < pixels; k++) {
+                for (int i = 0; i < e; i++) {
+                    scratch[i] = aligned[i * pixels + k];
+                }
+                result[k] = median ? Median(scratch) : scratch.Sum() / e;
+            }
+        }
+
+        /// <summary>torch.median: the lower of the two middle values for an even count. Sorts <paramref name="values"/>.</summary>
+        private static double Median(double[] values) {
+            for (int i = 1; i < values.Length; i++) {
+                double v = values[i];
+                int j = i - 1;
+                while (j >= 0 && values[j] > v) {
+                    values[j + 1] = values[j];
+                    j--;
+                }
+                values[j + 1] = v;
+            }
+            return values[(values.Length - 1) / 2];
+        }
+
         public override void Dispose() {
             base.Dispose();
             _emptyTextEmbedding?.Dispose();
         }
-
     }
 }
