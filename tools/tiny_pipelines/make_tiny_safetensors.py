@@ -25,10 +25,10 @@ import numpy as np
 from make_tiny_pipelines import DIFFUSERS_VERSION, PROMPT, add_text_model_prefix, image_slice, report, save_values, strip_local_paths
 
 REPOS = {
-    "marigold": dict(repo="julienkay/tiny-marigold-depth-pipe", revision=None,
+    "marigold": dict(repo="julienkay/tiny-marigold-depth-pipe",
                      test="tests/pipelines/marigold/test_marigold_depth.py",
                      title="Tiny random Marigold depth pipeline", tag="marigold"),
-    "sdxl_controlnet": dict(repo="julienkay/tiny-stable-diffusion-xl-controlnet-pipe", revision=None,
+    "sdxl_controlnet": dict(repo="julienkay/tiny-stable-diffusion-xl-controlnet-pipe",
                             test="tests/pipelines/controlnet/test_controlnet_sdxl.py",
                             title="Tiny random Stable Diffusion XL ControlNet pipeline", tag="controlnet"),
 }

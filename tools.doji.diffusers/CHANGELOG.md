@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `VaeDecoder.FromSingleFile` loads the VAE decoder of FLUX.2 and FLUX.3 (`AutoencoderKLFlux2`) from a `.safetensors` file, with the tensor names of diffusers or of Black Forest Labs (`ae.safetensors`). F16 and BF16 weights stay float16 on the device. Depends on `tools.doji.formats.safetensors`.
 - `TextEncoder.FromSingleFile` loads the Qwen3-VL text encoder of FLUX.3 [klein] from a GGUF file of llama.cpp (architecture `qwen3vl`). `TextEncoder.ExecuteAsync` takes `positionIds`.
 - `StableDiffusionXLPipeline.FromSingleFile` and `FromSingleFileAsync` load an SDXL checkpoint in one `.safetensors` file with the tensor names of Stability AI, for example `Juggernaut-XI-byRunDiffusion.safetensors` of `RunDiffusion/Juggernaut-XI-v11`, as diffusers' `from_single_file` does. The UNet, the VAE decoder and both text encoders come from the file. The configs, the tokenizers and the scheduler come from the diffusers repository `config`, by default `stabilityai/stable-diffusion-xl-base-1.0`. Only its json and txt files download. F16 weights of the linear layers stay float16 on the device.
+- Pipelines load parts in diffusers' own format: a part without a `.sentis` or `.onnx` file loads from its `.safetensors` weights. This works for the UNet, the VAE encoder and decoder, the CLIP text encoders and the ControlNet. The loader takes the `fp16` variant when the repository has it. A UNet built from `.safetensors` weights takes latents of any size, as diffusers' `upsample_size` does.
+- `StableDiffusionXLControlNetPipeline` runs a `ControlNetModel`, as diffusers' pipeline does with one ControlNet. `ControlNetModel.FromPretrained` loads a ControlNet in diffusers' format, for example `diffusers/controlnet-canny-sdxl-1.0`. The pipeline supports `ControlnetConditioningScale`, `GuessMode`, `ControlGuidanceStart` and `ControlGuidanceEnd`. The UNet must come from `.safetensors` weights or from a single checkpoint file: `StableDiffusionXLControlNetPipeline.FromSingleFile` loads it from one Stability AI checkpoint.
+- `MarigoldDepthPipeline` predicts depth from an image, as diffusers' `MarigoldDepthPipeline` does, for example with `prs-eth/marigold-depth-v1-1`. It supports `EnsembleSize`, `EnsemblingOptions`, `BatchSize` (the number of predictions per model run), `ProcessingResolution`, `MatchInputResolution`, `ResampleMethodInput`, `ResampleMethodOutput` and `OutputUncertainty`. `MarigoldDepthPipeline.Uncertainty` holds the uncertainty of an ensemble. The ensembling aligns the predictions in double precision.
+- `EulerAncestralDiscreteScheduler` accepts `prediction_type: sample`. diffusers raises an error there.
+- `EulerDiscreteScheduler` supports `rescale_betas_zero_snr`.
 
 ### Changed
 
@@ -42,7 +47,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `ModelRunner` has `Inputs` and `Outputs` instead of `Model`, and `ModelOutput.GetOutputs` takes the outputs instead of the model.
 - The callback runs after every denoising step.
 - `VaeEncoder` is a property of `DiffusionPipeline`. `StreamDiffusion` uses the encoder of its pipeline.
-- The SDXL pipelines share the base class `StableDiffusionXLPipelineBase`. `StableDiffusionXLControlNetPipeline` throws a `NotImplementedException` from `Generate` until the ControlNet runs.
+- The SDXL pipelines share the base class `StableDiffusionXLPipelineBase`.
+- `VaeImageProcessor` resizes an image whose size is not a multiple of the VAE scale factor down to the next multiple, as diffusers does. Before, it threw a `NotImplementedException`.
+- `TextEncoder` output 0 of a CLIP text encoder built from `.safetensors` weights is `last_hidden_state`, as in the ONNX exports.
+- A `model_index.json` with an unknown pipeline class, and the conversion of a pipeline to a type that it cannot become (`PipelineUtils`), throw a `NotSupportedException`. Before, they threw a `NotImplementedException`.
 
 ### Removed
 

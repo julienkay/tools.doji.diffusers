@@ -48,28 +48,19 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         /// Marigold depth: the dummy components of diffusers' tests/pipelines/marigold/test_marigold_depth.py, in
         /// diffusers' own format (.safetensors). tools/tiny_pipelines/make_tiny_safetensors.py makes it.
         /// </summary>
-        public static string Marigold => Local("julienkay/tiny-marigold-depth-pipe", "marigold");
+        public const string Marigold = "julienkay/tiny-marigold-depth-pipe";
 
         /// <summary>
         /// Stable Diffusion XL with ControlNet: the dummy components of diffusers'
         /// tests/pipelines/controlnet/test_controlnet_sdxl.py without the ControlNet, in diffusers' own format.
         /// tools/tiny_pipelines/make_tiny_safetensors.py makes it.
         /// </summary>
-        public static string SDXLControlNet => Local("julienkay/tiny-stable-diffusion-xl-controlnet-pipe", "sdxl_controlnet");
+        public const string SDXLControlNet = "julienkay/tiny-stable-diffusion-xl-controlnet-pipe";
 
         /// <summary>
         /// The ControlNet of <see cref="SDXLControlNet"/>, with random zero convolutions.
         /// </summary>
-        public static string SDXLControlNetModel => Local("julienkay/tiny-controlnet-sdxl", "sdxl_controlnet_model");
-
-        /// <summary>
-        /// The folder <paramref name="folder"/> in the folder that the environment variable DOJI_TINY_SAFETENSORS sets,
-        /// where make_tiny_safetensors.py saved the pipelines; otherwise the repository <paramref name="repo"/>.
-        /// </summary>
-        private static string Local(string repo, string folder) {
-            string root = System.Environment.GetEnvironmentVariable("DOJI_TINY_SAFETENSORS");
-            return string.IsNullOrEmpty(root) ? repo : System.IO.Path.Combine(root, folder);
-        }
+        public const string SDXLControlNetModel = "julienkay/tiny-controlnet-sdxl";
 
         /// <summary>
         /// The prompt of the official diffusers tests.

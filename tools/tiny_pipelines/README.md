@@ -58,5 +58,5 @@ python -m venv .venv-export
 .venv/Scripts/python make_tiny_safetensors.py upload <work>/safetensors
 ```
 
-To run the tests on the saved folders before the upload, set the environment variable `DOJI_TINY_SAFETENSORS` to
-`<work>/safetensors` for the Unity process: `TinyModels` then loads them from there.
+`upload` prints the commit of each repository. Pin these commits in the companion project's AI Model Hub manifest
+(`projects/Diffusers/ProjectSettings/Packages/tools.doji.model-hub/model-hub-manifest.json`).
