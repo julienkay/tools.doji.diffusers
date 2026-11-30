@@ -23,6 +23,15 @@ Unity code wants both a blocking call (`Generate`) and one that spreads the work
 
 `FromPretrained` / `FromPretrainedAsync` open the model repository through **AI Model Hub** (`ModelRepository`), which downloads or finds the files, like diffusers' `from_pretrained` uses the Hugging Face Hub cache. For each part (for example `unet`), it takes `{part}/model.sentis` if the project has it, which loads as it is, and otherwise `{part}/model.onnx`, which AI Model Hub converts. A `.sentis` model opens as a `ModelFile`, so its weights stay in the file until the worker needs them.
 
+## Single-file SDXL checkpoints
+
+`StableDiffusionXLPipeline.FromSingleFile` loads an original Stability AI checkpoint, like diffusers' `from_single_file`. The model builders (`UnetGraph`, `VaeDecoderGraph`, `ClipTextGraph`) build each model as a functional graph on `IWeights`, and ask for the tensor names of diffusers. `RenamedWeights` with `StabilityNames` gives them the tensors of the file: the inverse of the `convert_ldm_*` and `convert_open_clip_checkpoint` functions of diffusers' `loaders/single_file_utils.py`. The GGUF and `.safetensors` loaders use the same pattern (see [gguf.md](gguf.md)).
+
+Not like diffusers:
+
+- diffusers finds the model type in the checkpoint and fetches the matching config repository. Here the caller names the config repository, by default `stabilityai/stable-diffusion-xl-base-1.0`.
+- The OpenCLIP text encoder takes its pooled output at the highest token id, as transformers does for configs with `eos_token_id` 2, which all SDXL configs have. Other values throw.
+
 ## Not like diffusers
 
 - Models are ONNX or `.sentis` exports, not PyTorch modules. Export scripts are in `tools/` (for example `tools/flux2/`), and a pipeline expects the input and output names of those exports.

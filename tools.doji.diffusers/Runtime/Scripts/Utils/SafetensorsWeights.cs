@@ -40,19 +40,28 @@ namespace Doji.AI.Diffusers {
 
         /// <summary><c>x @ Wᵀ</c>. A float32 weight is transposed when it is read, so the graph has no transpose.</summary>
         public FunctionalTensor MatMul(FunctionalTensor x, string name) {
-            int[] shape = Shape(name);
+            var (rows, columns) = Matrix(name);
             if (TryPacked(name, out var weight)) {
-                return BlockQuant.MatMul(x, weight, BlockQuantFormat.F16, shape[1], shape[0]);
+                return BlockQuant.MatMul(x, weight, BlockQuantFormat.F16, columns, rows);
             }
-            return F.MatMul(x, Add(name, true, new[] { shape[1], shape[0] }));
+            return F.MatMul(x, Add(name, true, new[] { columns, rows }));
         }
 
         public FunctionalTensor Embedding(string name, FunctionalTensor ids) {
-            int[] shape = Shape(name);
+            var (rows, columns) = Matrix(name);
             if (TryPacked(name, out var weight)) {
-                return BlockQuant.Gather(weight, ids, BlockQuantFormat.F16, shape[1], shape[0]);
+                return BlockQuant.Gather(weight, ids, BlockQuantFormat.F16, columns, rows);
             }
-            return Weight(name).IndexSelect(0, ids);
+            return Weight(name, rows, columns).IndexSelect(0, ids);
+        }
+
+        /// <summary>A weight [out, ...] as the matrix [out, in], for example a 1x1 convolution [out, in, 1, 1].</summary>
+        private (int Rows, int Columns) Matrix(string name) {
+            var tensor = Get(name);
+            if (tensor.Shape.Length < 2) {
+                throw new System.ArgumentException($"Tensor {tensor} of {File.Path} is not a matrix.");
+            }
+            return (checked((int)tensor.Shape[0]), checked((int)(tensor.ElementCount / tensor.Shape[0])));
         }
 
         public ModelFile Compile() => _weights.Compile();
@@ -65,17 +74,21 @@ namespace Doji.AI.Diffusers {
             return tensor;
         }
 
-        /// <summary>A 2-D float16 weight in the F16 format of BlockQuant: its float16 values, row-major.</summary>
+        /// <summary>A float16 matrix in the F16 format of BlockQuant: its float16 values, row-major.</summary>
         private bool TryPacked(string name, out FunctionalTensor weight) {
             weight = null;
             var tensor = Get(name);
-            if (tensor.Shape.Length != 2 || tensor.Dtype == SafetensorsDtype.F32 || !BlockQuant.Fits(BlockQuantFormat.F16, (int)tensor.Shape[1])) {
+            if (tensor.Dtype == SafetensorsDtype.F32) {
+                return false;
+            }
+            var (rows, columns) = Matrix(name);
+            if (!BlockQuant.Fits(BlockQuantFormat.F16, columns)) {
                 return false;
             }
             string key = name + "|F16";
             if (!_added.TryGetValue(key, out weight)) {
                 _source.Specs[key] = new Spec { Tensor = tensor, Output = SafetensorsOutput.Float16 };
-                weight = _weights.Add(key, DataType.Int, BlockQuant.PackedShape(BlockQuantFormat.F16, (int)tensor.Shape[1], (int)tensor.Shape[0]));
+                weight = _weights.Add(key, DataType.Int, BlockQuant.PackedShape(BlockQuantFormat.F16, columns, rows));
                 _added[key] = weight;
             }
             return true;

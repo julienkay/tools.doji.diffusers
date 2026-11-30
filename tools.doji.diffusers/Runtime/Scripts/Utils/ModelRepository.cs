@@ -67,7 +67,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// A folder on this device, which AI Model Hub reads as it is, without a manifest.
         /// </summary>
-        private static bool IsFolder(string modelId) => Path.IsPathRooted(modelId) || Directory.Exists(modelId);
+        internal static bool IsFolder(string modelId) => Path.IsPathRooted(modelId) || Directory.Exists(modelId);
 
         /// <summary>
         /// Whether the project includes this file of the model.

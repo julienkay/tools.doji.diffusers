@@ -20,6 +20,9 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         protected abstract float GuidanceScale { get; }
         protected virtual int Steps => 2;
 
+        /// <summary>Loads the pipeline under test.</summary>
+        protected virtual DiffusionPipeline Load() => DiffusionPipeline.FromPretrained(Model);
+
         /// <summary>
         /// The image slice the official diffusers test expects.
         /// </summary>
@@ -37,7 +40,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [OneTimeSetUp]
         public void Generate() {
-            _pipeline = DiffusionPipeline.FromPretrained(Model);
+            _pipeline = Load();
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
             Tensor<float> image = _pipeline.Generate(new Parameters() {
                 Prompt = TinyModels.Prompt,
@@ -70,7 +73,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         /// </summary>
         [Test]
         public void AttentionSlicing_GivesTheSameImage() {
-            using var pipeline = DiffusionPipeline.FromPretrained(Model);
+            using var pipeline = Load();
             pipeline.EnableAttentionSlicing(maxScoreBytes: 1);
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
             Tensor<float> image = pipeline.Generate(new Parameters() {
@@ -89,7 +92,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         /// </summary>
         [Test]
         public void FlashAttention_GivesTheSameImage() {
-            using var pipeline = DiffusionPipeline.FromPretrained(Model);
+            using var pipeline = Load();
             pipeline.EnableFlashAttention();
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
             Tensor<float> image = pipeline.Generate(new Parameters() {
@@ -221,5 +224,15 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         protected override int Size => 64;
         protected override float GuidanceScale => 5f;
         protected override float[] OfficialSlice => new[] { 0.5556f, 0.5318f, 0.4649f, 0.4321f, 0.4824f, 0.4624f, 0.5183f, 0.4981f, 0.4692f };
+    }
+
+    /// <summary>
+    /// Stable Diffusion XL from one checkpoint file with the tensor names of Stability AI, as diffusers'
+    /// <c>from_single_file</c> loads it. The weights are those of <see cref="TinyPipelineTestSDXL"/>, so the
+    /// reference data is the same.
+    /// </summary>
+    public class TinyPipelineTestSDXLSingleFile : TinyPipelineTestSDXL {
+        protected override DiffusionPipeline Load() => StableDiffusionXLPipeline.FromSingleFile(
+            TinyModels.SDXLSingleFile, TinyModels.SDXLSingleFileName, config: TinyModels.SDXLSingleFile);
     }
 }

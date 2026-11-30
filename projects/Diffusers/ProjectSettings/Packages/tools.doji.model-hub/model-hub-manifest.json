@@ -14,6 +14,10 @@
       "revision": "ceeef64525dc98ec1af2ee0247be16c9700d6f35"
     },
     {
+      "id": "julienkay/tiny-stable-diffusion-xl-pipe-single-file",
+      "revision": "eb688fa48311dab90eb773916722545ed2424111"
+    },
+    {
       "id": "julienkay/tiny-flux2-klein-pipe-onnx",
       "revision": "ea0079f6dc1b327ad6674e2d270e02a1cbd87f03"
     },
@@ -70,6 +74,57 @@
         },
         {
           "path": "vae/ae.safetensors"
+        }
+      ]
+    },
+    {
+      "id": "RunDiffusion/Juggernaut-XI-v11",
+      "revision": "f836518c7a75f47a9e26bc661ff9509ef2ceb7c0",
+      "files": [
+        {
+          "path": "Juggernaut-XI-byRunDiffusion.safetensors"
+        },
+        {
+          "path": "model_index.json"
+        },
+        {
+          "path": "scheduler/scheduler_config.json"
+        },
+        {
+          "path": "text_encoder/config.json"
+        },
+        {
+          "path": "text_encoder_2/config.json"
+        },
+        {
+          "path": "tokenizer/merges.txt"
+        },
+        {
+          "path": "tokenizer/special_tokens_map.json"
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json"
+        },
+        {
+          "path": "tokenizer/vocab.json"
+        },
+        {
+          "path": "tokenizer_2/merges.txt"
+        },
+        {
+          "path": "tokenizer_2/special_tokens_map.json"
+        },
+        {
+          "path": "tokenizer_2/tokenizer_config.json"
+        },
+        {
+          "path": "tokenizer_2/vocab.json"
+        },
+        {
+          "path": "unet/config.json"
+        },
+        {
+          "path": "vae/config.json"
         }
       ]
     }

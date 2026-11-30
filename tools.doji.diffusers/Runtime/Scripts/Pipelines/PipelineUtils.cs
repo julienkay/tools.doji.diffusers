@@ -2,6 +2,7 @@ using Doji.AI.ModelHub;
 using Doji.AI.Transformers;
 using Doji.Downloads;
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Unity.InferenceEngine;
@@ -124,6 +125,24 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         internal static Task<ModelRepository> OpenAsync(string model, HubRequest request, bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
             return sync ? Task.FromResult(ModelRepository.Open(model, request)) : ModelRepository.OpenAsync(model, request, progress, cancellationToken);
+        }
+
+        /// <summary>
+        /// Opens the repository of each request after AI Model Hub made the files of all of them available, with one
+        /// prompt in the Editor.
+        /// </summary>
+        internal static async Task<ModelRepository[]> OpenAllAsync(bool sync, IProgress<DownloadProgress> progress, CancellationToken cancellationToken, params HubRequest[] requests) {
+            var declared = requests.Where(r => !ModelRepository.IsFolder(r.RepoId)).ToArray();
+            if (sync) {
+                Hub.EnsureAvailable(declared);
+            } else {
+                await Hub.EnsureAvailableAsync(declared, progress, cancellationToken);
+            }
+            var repos = new ModelRepository[requests.Length];
+            for (int i = 0; i < requests.Length; i++) {
+                repos[i] = await OpenAsync(requests[i].RepoId, null, sync, progress, cancellationToken);
+            }
+            return repos;
         }
 
         internal static async Task<DiffusionPipeline> LoadAsync(ModelRepository files, bool img2img, BackendType backend) {

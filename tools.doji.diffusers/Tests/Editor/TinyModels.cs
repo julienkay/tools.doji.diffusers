@@ -24,6 +24,13 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public const string SDXL = "julienkay/tiny-stable-diffusion-xl-pipe-onnx";
 
         /// <summary>
+        /// <see cref="SDXL"/> as one checkpoint file with the tensor names of Stability AI, with the configs and
+        /// tokenizers of diffusers. tools/tiny_pipelines/make_tiny_sdxl_single_file.py makes it.
+        /// </summary>
+        public const string SDXLSingleFile = "julienkay/tiny-stable-diffusion-xl-pipe-single-file";
+        public const string SDXLSingleFileName = "tiny-sdxl.safetensors";
+
+        /// <summary>
         /// FLUX.2 [klein]: the dummy components of diffusers' tests/pipelines/flux2/test_pipeline_flux2_klein.py,
         /// with the tokenizer of black-forest-labs/FLUX.2-klein-4B.
         /// </summary>

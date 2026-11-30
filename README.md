@@ -50,6 +50,11 @@ Models are delivered by [AI Model Hub] (`tools.doji.model-hub`), which is instal
   var pipe = Flux3KleinPipeline.FromSingleFile("AtomicChat/FLUX-3-Image-Klein-GGUF",
       "FLUX-3-Image-Klein-Q8_0.gguf", "text_encoders/Qwen3-VL-4B-Instruct-Q8_0.gguf", "vae/ae.safetensors");
   ```
+- SDXL loads from one checkpoint file with the tensor names of Stability AI, such as most SDXL fine-tunes, as `from_single_file` does in diffusers. The configs and tokenizers come from the diffusers repository `config`, by default `stabilityai/stable-diffusion-xl-base-1.0`. Only its json and txt files download:
+  ```csharp
+  var pipe = StableDiffusionXLPipeline.FromSingleFile("RunDiffusion/Juggernaut-XI-v11",
+      "Juggernaut-XI-byRunDiffusion.safetensors", config: "RunDiffusion/Juggernaut-XI-v11");
+  ```
 - A path of a folder on this device loads from that folder, as `from_pretrained(path)` does in diffusers, without a manifest. AI Model Hub does not convert ONNX files of a folder, so the folder needs `.sentis` files.
 - Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say. Batch mode and players do not show the prompt: a missing model fails with the manifest entry to add.
 
