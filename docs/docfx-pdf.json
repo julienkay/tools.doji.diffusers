@@ -6,6 +6,10 @@
           "files": [
             "**/*.cs"
           ],
+          "exclude": [
+            "Tests/**",
+            "Samples~/**"
+          ],
           "src": "../tools.doji.diffusers"
         }
       ],
