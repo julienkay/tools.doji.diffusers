@@ -96,8 +96,8 @@ namespace Doji.AI.Diffusers {
 
         /// <inheritdoc/>
         /// <remarks>
-        /// Calls <see cref="StepPrk(Tensor<float>, int, Tensor<float>)"/> or
-        /// <see cref="StepPlms(Tensor<float>, int, Tensor<float>)"/> depending
+        /// Calls <see cref="StepPrk(Tensor{float}, int, Tensor{float})"/> or
+        /// <see cref="StepPlms(Tensor{float}, int, Tensor{float})"/> depending
         /// on the internal variable <see cref="Counter"/>.
         /// </remarks>
         public override SchedulerOutput Step(StepArgs args) {

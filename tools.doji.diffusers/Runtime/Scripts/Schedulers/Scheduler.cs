@@ -50,7 +50,7 @@ namespace Doji.AI.Diffusers {
 
 
         /// <summary>
-        /// Arguments passed into <see cref="Scheduler.Step(Tensor<float>, float, Tensor<float>)"/> method.
+        /// Arguments passed into <see cref="Scheduler.Step(Tensor{float}, float, Tensor{float})"/> method.
         /// </summary>
         public struct StepArgs {
             

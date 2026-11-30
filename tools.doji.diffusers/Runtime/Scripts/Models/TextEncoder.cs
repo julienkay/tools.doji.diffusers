@@ -89,7 +89,7 @@ namespace Doji.AI.Diffusers {
         /// <c>Qwen3-4B-Q8_0.gguf</c> of <c>unsloth/Qwen3-4B-GGUF</c> for FLUX.2 [klein] 4B, or the Qwen3-VL language
         /// model of FLUX.3 [klein], for example <c>text_encoders/Qwen3-VL-4B-Instruct-Q8_0.gguf</c> of
         /// <c>AtomicChat/FLUX-3-Image-Klein-GGUF</c>. Quantized linear weights stay quantized on the device. Pass it to
-        /// <see cref="Flux2KleinPipeline.FromPretrained"/> or <see cref="Flux3KleinPipeline.FromPretrained"/>: the
+        /// <see cref="Flux2KleinPipeline.FromPretrained"/> or to the constructor of <see cref="Flux3KleinPipeline"/>: the
         /// pipeline builds it for its <c>text_encoder_out_layers</c>, and the layers after the last of them are never
         /// read. Without waiting: works in the Editor and for bundled or already downloaded models on
         /// Windows, macOS, Linux, and iOS.

@@ -4,6 +4,7 @@
   "displayName": "Diffusers",
   "description": "Run diffusion models for image generation with Unity Sentis",
   "unity": "6000.3",
+  "documentationUrl": "https://docs.doji-tech.com/tools.doji.diffusers/",
   "keywords": [
     "ai",
     "stable diffusion",

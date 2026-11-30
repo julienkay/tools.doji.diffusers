@@ -18,7 +18,7 @@ namespace Doji.AI.Diffusers {
         /// <remarks>
         /// This is an overload for the most common generation parameters for convenience.
         /// For more control and advanced pipeline usage, pass parameters via the
-        /// <see cref="Generate(Parameters)"/> method instead.
+        /// <see cref="IDiffusionPipeline.Generate(Parameters)"/> method instead.
         /// </remarks>
         public Tensor<float> Generate(
             string prompt,

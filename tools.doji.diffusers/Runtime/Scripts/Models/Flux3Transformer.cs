@@ -61,7 +61,7 @@ namespace Doji.AI.Diffusers {
         /// Loads the transformer from a GGUF file with the tensor names of Black Forest Labs, for example
         /// <c>FLUX-3-Image-Klein-Q8_0.gguf</c> of <c>AtomicChat/FLUX-3-Image-Klein-GGUF</c>, as diffusers'
         /// <c>from_single_file</c> with a <c>GGUFQuantizationConfig</c>. Quantized linear weights stay quantized on the
-        /// device. Pass it to <see cref="Flux3KleinPipeline.FromPretrained"/>. Without waiting: works in the Editor and
+        /// device. Pass it to the constructor of <see cref="Flux3KleinPipeline"/>. Without waiting: works in the Editor and
         /// for bundled or already downloaded models on Windows, macOS, Linux, and iOS.
         /// </summary>
         /// <param name="modelId">The repository of the file, declared in a model-hub-manifest.json.</param>

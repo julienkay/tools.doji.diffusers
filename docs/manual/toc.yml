@@ -1,0 +1,4 @@
+- name: Diffusers
+  href: ../index.md
+- name: Loading Models
+  href: loading-models.md

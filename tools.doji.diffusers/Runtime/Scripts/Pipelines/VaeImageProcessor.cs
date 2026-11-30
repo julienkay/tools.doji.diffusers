@@ -22,7 +22,7 @@ namespace Doji.AI.Diffusers {
 
         /// <param name="doResize">
         /// Whether to downscale the image's (height, width) dimensions to multiples of <paramref name="vaeScaleFactor"/>.
-        /// Can accept `height` and `width` arguments from <see cref="Preprocess"/> method.</param>
+        /// Can accept `height` and `width` arguments from the <c>preprocess</c> method of diffusers.</param>
         /// <param name="vaeScaleFactor"> VAE scale factor. If `do_resize` is `True`, the image is automatically resized
         /// to multiples of this factor.</param>
         /// <param name="resample">Resampling filter to use when resizing the image.</param>

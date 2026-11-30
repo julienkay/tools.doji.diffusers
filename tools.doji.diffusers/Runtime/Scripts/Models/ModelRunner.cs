@@ -26,7 +26,7 @@ namespace Doji.AI.Diffusers {
 
         /// <summary>
         /// The worker of the model, created when it is first needed, so that the weights go to the GPU only when the
-        /// model runs. With <see cref="Offload"/>, getting it moves the model to the GPU.
+        /// model runs. With model offload, getting it moves the model to the GPU.
         /// </summary>
         protected Worker Worker {
             get {
