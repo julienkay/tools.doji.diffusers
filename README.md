@@ -75,6 +75,17 @@ using var sd = await StableDiffusion.FromPretrainedAsync("julienkay/sd-turbo");
 
 `FromPretrained` (without `Async`) loads without waiting. It works in the Editor and for bundled or already downloaded models on Windows, macOS, Linux and iOS.
 
+### Performance
+
+FLUX.3 [klein] from the Q8_0 files of `AtomicChat/FLUX-3-Image-Klein-GGUF`, 16 steps, one image after the load. GPU memory is the nvidia-smi peak above idle. Measured 2026-11-30 on an RTX 3060 12 GB, Unity 6000.3.8f1, Direct3D 11, Inference Engine 2.6.1.
+
+| Size | Memory switches | Time per image | Peak GPU memory |
+|---|---|---|---|
+| 512×512 | `EnableFlashAttention` | 36–48 s | 11.0 GB |
+| 512×512 | `EnableModelCpuOffload`, `EnableFlashAttention` | 47 s | 5.5 GB |
+| 768×768 | `EnableModelCpuOffload`, `EnableFlashAttention` | 95 s | 5.8 GB |
+| 1024×1024 | `EnableModelCpuOffload`, `EnableFlashAttention` | 172 s | 7.3–8.3 GB |
+
 ### Features/Roadmap
 Some things that might be worked on next are:
 - [x] add/fix classifier-free guidance
