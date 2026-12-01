@@ -54,6 +54,33 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             _scheduler.Ops = _ops;
         }
 
+        /// <summary>
+        /// The betas of diffusers' rescale_zero_terminal_snr for the scaled_linear schedule of Stable Diffusion,
+        /// as prs-eth/marigold-depth-v1-1 uses it.
+        /// </summary>
+        [Test]
+        public void RescaleZeroTerminalSnr_MatchesDiffusers() {
+            var betas = new float[1000];
+            for (int i = 0; i < betas.Length; i++) {
+                float b = UnityEngine.Mathf.Lerp(UnityEngine.Mathf.Sqrt(0.00085f), UnityEngine.Mathf.Sqrt(0.012f), i / 999f);
+                betas[i] = b * b;
+            }
+            float[] rescaled = DDIMScheduler.RescaleZeroTerminalSnr(betas);
+            float[] actual = { rescaled[0], rescaled[1], rescaled[500], rescaled[998], rescaled[999] };
+            TestUtils.AssertClose(new[] { 0.00085002f, 0.00091726f, 0.00553083f, 0.75113177f, 1.0f }, actual, 1e-5f, "rescaled betas");
+        }
+
+        /// <summary>The timesteps of diffusers' DDIMScheduler(timestep_spacing="trailing").</summary>
+        [TestCase(1, new float[] { 999 })]
+        [TestCase(3, new float[] { 999, 666, 332 })]
+        [TestCase(4, new float[] { 999, 749, 499, 249 })]
+        [TestCase(10, new float[] { 999, 899, 799, 699, 599, 499, 399, 299, 199, 99 })]
+        public void SetTimesteps_Trailing_MatchesDiffusers(int steps, float[] expected) {
+            using var scheduler = new DDIMScheduler(new SchedulerConfig { TimestepSpacing = Spacing.Trailing });
+            scheduler.SetTimesteps(steps);
+            Assert.That(scheduler.Timesteps, Is.EqualTo(expected));
+        }
+
         [TearDown]
         public void TearDown() {
             _scheduler?.Dispose();

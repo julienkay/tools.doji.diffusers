@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- `timestep_spacing: trailing` gives as many timesteps as inference steps, as diffusers does. Before, the schedulers added a timestep of -1 when the number of training timesteps was a multiple of the number of steps, so DDIM failed with an `IndexOutOfRangeException`.
+- `rescale_betas_zero_snr: true` gives the betas of diffusers. Before, it read past the end of an array, so DDIM, Euler and LCM failed when they were created.
 - The imported "Basic Stable Diffusion Sample" did not compile: its runtime assembly definition was outside the sample folder, so the import left it out. Each sample now has its own assembly and namespace: `Doji.Diffusers.Samples.BasicStableDiffusion` (namespace `Doji.AI.Diffusers.Samples.BasicStableDiffusion`) and `Doji.Diffusers.Samples.StreamDiffusionDemo`.
 - `StableDiffusionXLImg2ImgPipeline` uses the negative aesthetic score for the negative added time ids. Before, it ignored the negative time ids.
 - `EncodePrompt` takes the batch size from its prompt, or from the given prompt embeddings, as diffusers' `encode_prompt` does. Before, it used the batch size of the last `Generate` call, so a call on its own (for example from `StreamDiffusion`) could use the wrong one.

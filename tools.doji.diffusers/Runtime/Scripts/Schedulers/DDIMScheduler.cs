@@ -55,32 +55,33 @@ namespace Doji.AI.Diffusers {
         /// by availability of a CumProd() implementation in <see cref="Ops"/>.
         /// </remarks>
         internal static float[] RescaleZeroTerminalSnr(float[] betas) {
+            int n = betas.Length;
+
             // Convert betas to alphas_bar_sqrt
-            float[] alphas = Sub(1f, betas);
-            float[] alphasCumprod = alphas.CumProd();
-            float[] alphasBarSqrt = alphasCumprod.Sqrt();
-
-            // Store old values
-            float alphasBarSqrt0 = alphasBarSqrt[0];
-            float alphasBarSqrtT = alphasBarSqrt[^1];
-
-            // Shift so the last timestep is zero
-            alphasBarSqrt = alphasBarSqrt.Sub(alphasBarSqrtT);
-
-            // Scale so the first timestep is back to the old value
-            alphasBarSqrt = alphasBarSqrt.Mul(alphasBarSqrt0 / (alphasBarSqrt0 - alphasBarSqrtT));
-
-            // Convert alphas_bar_sqrt to betas
-            float[] alphasBar = alphasBarSqrt.Pow(2f);
-            float[] alphasRevertCumProd = alphasBar[1..].Div(alphasBar[..^1]);
-            alphas[0] = alphasBar[0];
-            for (int i = 1; i < alphas.Length; i++) {
-                alphas[i] = alphasRevertCumProd[i];
+            var alphasBarSqrt = new float[n];
+            float cumprod = 1f;
+            for (int i = 0; i < n; i++) {
+                cumprod *= 1f - betas[i];
+                alphasBarSqrt[i] = MathF.Sqrt(cumprod);
             }
 
-            betas = Sub(1f, alphas);
+            // Shift so the last timestep is zero, and scale so the first timestep is back to the old value
+            float first = alphasBarSqrt[0];
+            float last = alphasBarSqrt[n - 1];
+            float scale = first / (first - last);
+            var alphasBar = new float[n];
+            for (int i = 0; i < n; i++) {
+                float value = (alphasBarSqrt[i] - last) * scale;
+                alphasBar[i] = value * value;
+            }
 
-            return betas;
+            // Convert alphas_bar to betas
+            var rescaled = new float[n];
+            rescaled[0] = 1f - alphasBar[0];
+            for (int i = 1; i < n; i++) {
+                rescaled[i] = 1f - alphasBar[i] / alphasBar[i - 1];
+            }
+            return rescaled;
         }
 
         public override void SetTimesteps(int numInferenceSteps) {

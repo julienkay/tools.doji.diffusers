@@ -273,14 +273,13 @@ namespace Doji.AI.Diffusers {
         /// timesteps -= 1
         /// </summary>
         protected int[] GetTimeStepsTrailing() {
-            int start = NumTrainTimesteps;
-            int stop = 0;
             float step = -NumTrainTimesteps / (float)NumInferenceSteps;
 
-            int length = ((int)((stop - start - 1) / step)) + 1;
+            // np.arange(T, 0, -T / n) has n values.
+            int length = NumInferenceSteps;
             int[] result = new int[length];
 
-            float value = start;
+            float value = NumTrainTimesteps;
             for (int i = 0; i < length; i++) {
                 result[length - i - 1] = (int)MathF.Round(value) - 1;
                 value += step;
