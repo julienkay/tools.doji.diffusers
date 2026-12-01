@@ -4,8 +4,8 @@ Builds the tiny test pipelines in diffusers' own format (.safetensors) and their
 The Unity package loads these pipelines from their .safetensors files and builds each model in C#. Each pipeline is
 made of the dummy components of an official diffusers fast test (`get_dummy_components`, diffusers v0.43.0):
 
-  marigold          tests/pipelines/marigold/test_marigold_depth.py      julienkay/tiny-marigold-depth-pipe
-  sdxl_controlnet   tests/pipelines/controlnet/test_controlnet_sdxl.py   julienkay/tiny-stable-diffusion-xl-controlnet-pipe
+  marigold          tests/pipelines/marigold/test_marigold_depth.py      doji-tech/tiny-marigold-depth-pipe
+  sdxl_controlnet   tests/pipelines/controlnet/test_controlnet_sdxl.py   doji-tech/tiny-stable-diffusion-xl-controlnet-pipe
 
 The ControlNet of the test starts with its zero convolutions at zero, so its output would not change the image.
 This script gives them random values, seeded, so the tests see the ControlNet.
@@ -25,15 +25,15 @@ import numpy as np
 from make_tiny_pipelines import DIFFUSERS_VERSION, PROMPT, add_text_model_prefix, image_slice, report, save_values, strip_local_paths
 
 REPOS = {
-    "marigold": dict(repo="julienkay/tiny-marigold-depth-pipe",
+    "marigold": dict(repo="doji-tech/tiny-marigold-depth-pipe",
                      test="tests/pipelines/marigold/test_marigold_depth.py",
                      title="Tiny random Marigold depth pipeline", tag="marigold"),
-    "sdxl_controlnet": dict(repo="julienkay/tiny-stable-diffusion-xl-controlnet-pipe",
+    "sdxl_controlnet": dict(repo="doji-tech/tiny-stable-diffusion-xl-controlnet-pipe",
                             test="tests/pipelines/controlnet/test_controlnet_sdxl.py",
                             title="Tiny random Stable Diffusion XL ControlNet pipeline", tag="controlnet"),
 }
 # The ControlNet of sdxl_controlnet, saved as its own model.
-CONTROLNET_REPO = "julienkay/tiny-controlnet-sdxl"
+CONTROLNET_REPO = "doji-tech/tiny-controlnet-sdxl"
 
 # The official expected slices of the Marigold dummy tests: (kwargs, expected slice).
 MARIGOLD_OFFICIAL = [

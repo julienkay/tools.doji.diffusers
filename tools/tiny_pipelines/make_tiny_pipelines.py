@@ -5,10 +5,10 @@ The tests compare the Unity pipelines with the official diffusers library on tin
 pipelines. Each pipeline is made of the dummy components of an official diffusers fast test
 (`get_dummy_components`, diffusers v0.43.0), exported to ONNX with optimum:
 
-  sd    tests/pipelines/stable_diffusion/test_stable_diffusion.py        julienkay/tiny-stable-diffusion-1-pipe-onnx
-  sd2   tests/pipelines/stable_diffusion_2/test_stable_diffusion.py      julienkay/tiny-stable-diffusion-2-pipe-onnx
-  sdxl  tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py  julienkay/tiny-stable-diffusion-xl-pipe-onnx
-  flux2 tests/pipelines/flux2/test_pipeline_flux2_klein.py             julienkay/tiny-flux2-klein-pipe-onnx
+  sd    tests/pipelines/stable_diffusion/test_stable_diffusion.py        doji-tech/tiny-stable-diffusion-1-pipe-onnx
+  sd2   tests/pipelines/stable_diffusion_2/test_stable_diffusion.py      doji-tech/tiny-stable-diffusion-2-pipe-onnx
+  sdxl  tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py  doji-tech/tiny-stable-diffusion-xl-pipe-onnx
+  flux2 tests/pipelines/flux2/test_pipeline_flux2_klein.py             doji-tech/tiny-flux2-klein-pipe-onnx
 
 optimum cannot export Flux2, so tools/flux2/flux2_onnx.py exports it with torch.onnx, in the reference environment.
 Its tokenizer is the Qwen3 tokenizer of FLUX.2-klein-4B instead of the test's tiny Qwen2-VL tokenizer: that one
@@ -51,22 +51,22 @@ DIFFUSERS_VERSION = "0.43.0"
 # The revisions are the commits `upload` made; update them after each upload.
 PIPELINES = {
     "sd": dict(
-        repo="julienkay/tiny-stable-diffusion-1-pipe-onnx", revision="87731bfeaeaa067225e4d465cb8a43251f6bcd72",
+        repo="doji-tech/tiny-stable-diffusion-1-pipe-onnx", revision="87731bfeaeaa067225e4d465cb8a43251f6bcd72",
         test="tests/pipelines/stable_diffusion/test_stable_diffusion.py, test_stable_diffusion_ddim",
         guidance=6.0, expected=[0.1641, 0.4640, 0.4864, 0.2683, 0.3652, 0.4507, 0.5290, 0.3307, 0.3977]),
     "sd2": dict(
-        repo="julienkay/tiny-stable-diffusion-2-pipe-onnx", revision="a94652c9023b1732e78f5abcd2ce95266fef4f3e",
+        repo="doji-tech/tiny-stable-diffusion-2-pipe-onnx", revision="a94652c9023b1732e78f5abcd2ce95266fef4f3e",
         test="tests/pipelines/stable_diffusion_2/test_stable_diffusion.py, test_stable_diffusion_ddim",
         guidance=6.0, expected=[0.5679, 0.6010, 0.5052, 0.5159, 0.5389, 0.4739, 0.5074, 0.4872, 0.4843]),
     "sdxl": dict(
-        repo="julienkay/tiny-stable-diffusion-xl-pipe-onnx", revision="ceeef64525dc98ec1af2ee0247be16c9700d6f35",
+        repo="doji-tech/tiny-stable-diffusion-xl-pipe-onnx", revision="ceeef64525dc98ec1af2ee0247be16c9700d6f35",
         test="tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py, test_stable_diffusion_xl_euler",
         guidance=5.0, expected=[0.5556, 0.5318, 0.4649, 0.4321, 0.4824, 0.4624, 0.5183, 0.4981, 0.4692]),
 }
 
 # The Flux2 Klein pipeline: the test's dummy components, with the tokenizer of the real model.
 FLUX2 = dict(
-    repo="julienkay/tiny-flux2-klein-pipe-onnx", revision="ea0079f6dc1b327ad6674e2d270e02a1cbd87f03",
+    repo="doji-tech/tiny-flux2-klein-pipe-onnx", revision="ea0079f6dc1b327ad6674e2d270e02a1cbd87f03",
     test="tests/pipelines/flux2/test_pipeline_flux2_klein.py",
     guidance=4.0, size=32, out_layers=(1,))
 KLEIN = ("black-forest-labs/FLUX.2-klein-4B", "e7b7dc27f91deacad38e78976d1f2b499d76a294")

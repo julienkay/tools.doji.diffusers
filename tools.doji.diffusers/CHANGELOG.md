@@ -104,7 +104,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Tests
 
-- The tests use tiny random-weight pipelines instead of the full Stable Diffusion models. Each one has the dummy components of an official diffusers 0.43 fast test for SD 1.x, SD 2.x and SDXL, exported to ONNX (`julienkay/tiny-stable-diffusion-1-pipe-onnx`, `-2-pipe-onnx`, `-xl-pipe-onnx`). The tests compare each step, the image and each component with the diffusers library, and the image with the expected slice of the official test, at its tolerance. `tools/tiny_pipelines/make_tiny_pipelines.py` makes the pipelines and the reference data.
+- The tests use tiny random-weight pipelines instead of the full Stable Diffusion models. Each one has the dummy components of an official diffusers 0.43 fast test for SD 1.x, SD 2.x and SDXL, exported to ONNX (`doji-tech/tiny-stable-diffusion-1-pipe-onnx`, `-2-pipe-onnx`, `-xl-pipe-onnx`). The tests compare each step, the image and each component with the diffusers library, and the image with the expected slice of the official test, at its tolerance. `tools/tiny_pipelines/make_tiny_pipelines.py` makes the pipelines and the reference data.
 - Img2img tests for the three tiny pipelines: the VAE encoder against onnxruntime, the timesteps against diffusers, and the output size and determinism. The noise of the Unity RNG differs from torch, so the output image is not compared with diffusers.
 
 ## [0.3.6] - 2026-02-20

@@ -2,43 +2,43 @@
   "version": 1,
   "models": [
     {
-      "id": "julienkay/tiny-stable-diffusion-1-pipe-onnx",
+      "id": "doji-tech/tiny-stable-diffusion-1-pipe-onnx",
       "revision": "87731bfeaeaa067225e4d465cb8a43251f6bcd72"
     },
     {
-      "id": "julienkay/tiny-stable-diffusion-2-pipe-onnx",
+      "id": "doji-tech/tiny-stable-diffusion-2-pipe-onnx",
       "revision": "a94652c9023b1732e78f5abcd2ce95266fef4f3e"
     },
     {
-      "id": "julienkay/tiny-stable-diffusion-xl-pipe-onnx",
+      "id": "doji-tech/tiny-stable-diffusion-xl-pipe-onnx",
       "revision": "ceeef64525dc98ec1af2ee0247be16c9700d6f35"
     },
     {
-      "id": "julienkay/tiny-stable-diffusion-xl-pipe-single-file",
+      "id": "doji-tech/tiny-stable-diffusion-xl-pipe-single-file",
       "revision": "eb688fa48311dab90eb773916722545ed2424111"
     },
     {
-      "id": "julienkay/tiny-flux2-klein-pipe-onnx",
+      "id": "doji-tech/tiny-flux2-klein-pipe-onnx",
       "revision": "ea0079f6dc1b327ad6674e2d270e02a1cbd87f03"
     },
     {
-      "id": "julienkay/tiny-flux2-klein-pipe-gguf",
+      "id": "doji-tech/tiny-flux2-klein-pipe-gguf",
       "revision": "96ca974c03739e3dc8d7f1938a48688323567fa2"
     },
     {
-      "id": "julienkay/tiny-flux3-klein-pipe-gguf",
+      "id": "doji-tech/tiny-flux3-klein-pipe-gguf",
       "revision": "a1dcfd315375cce0a55e022d7b241de1f42dcfeb"
     },
     {
-      "id": "julienkay/tiny-marigold-depth-pipe",
+      "id": "doji-tech/tiny-marigold-depth-pipe",
       "revision": "05d3f8d9c4a350fb3cddd08da8b3b59b527236ed"
     },
     {
-      "id": "julienkay/tiny-stable-diffusion-xl-controlnet-pipe",
+      "id": "doji-tech/tiny-stable-diffusion-xl-controlnet-pipe",
       "revision": "25f03a0b516cb28535d753519b9c937db0f2c48f"
     },
     {
-      "id": "julienkay/tiny-controlnet-sdxl",
+      "id": "doji-tech/tiny-controlnet-sdxl",
       "revision": "b1b1458bb0c471ec50d9cbdc3e159106ddd360c5"
     },
     {

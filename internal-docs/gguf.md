@@ -102,7 +102,7 @@ var pipe = Flux3KleinPipeline.FromSingleFile("AtomicChat/FLUX-3-Image-Klein-GGUF
 `TinyFlux2GgufTest` runs the transformer of the tiny FLUX.2 pipeline from a GGUF file with BFL names, and a tiny
 random Qwen3 text encoder from a GGUF file with llama.cpp names, against diffusers and transformers. Each has an F32
 file and a Q8_0 file. The references of the Q8_0 files come from diffusers and transformers with the values the files
-hold, so the tests check the Q8_0 kernels too. The files are in `julienkay/tiny-flux2-klein-pipe-gguf`, and the tests
+hold, so the tests check the Q8_0 kernels too. The files are in `doji-tech/tiny-flux2-klein-pipe-gguf`, and the tests
 load them through AI Model Hub with `FromSingleFile`. `tools/tiny_pipelines/make_tiny_gguf.py` writes the files
 (`write <out>`), uploads them (`upload <out>`), and writes the reference data. It checks that its BFL names give the
 weights back through diffusers' own converter.
@@ -111,4 +111,4 @@ weights back through diffusers' own converter.
 Qwen3-VL language model with the vocabulary of Qwen3-VL, a tiny random `AutoencoderKLFlux2` with both sets of names,
 and the whole pipeline against the steps of diffusers' modular pipeline, with the Qwen3 tokenizer of the tiny FLUX.2
 pipeline. `tools/tiny_pipelines/make_tiny_flux3_gguf.py` writes the files and the reference data. The files are in
-`julienkay/tiny-flux3-klein-pipe-gguf` (`write <out>`, `upload <out>`).
+`doji-tech/tiny-flux3-klein-pipe-gguf` (`write <out>`, `upload <out>`).

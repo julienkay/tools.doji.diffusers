@@ -4,7 +4,7 @@ Stability AI checkpoints (model.diffusion_model.*, conditioner.embedders.0/1.*, 
 RunDiffusion/Juggernaut-XI-v11 and other single-file SDXL models have it, next to the diffusers configs and
 tokenizers of the pipeline.
 
-The weights are those of julienkay/tiny-stable-diffusion-xl-pipe-onnx, so the Unity tests compare
+The weights are those of doji-tech/tiny-stable-diffusion-xl-pipe-onnx, so the Unity tests compare
 StableDiffusionXLPipeline.FromSingleFile with the existing tiny_sdxl_* reference data. Before it writes anything, the
 script checks that diffusers' own StableDiffusionXLPipeline.from_single_file reads the file back to the same weights.
 
@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_tiny_pipelines as tiny  # noqa: E402
 
-REPO = "julienkay/tiny-stable-diffusion-xl-pipe-single-file"
+REPO = "doji-tech/tiny-stable-diffusion-xl-pipe-single-file"
 FILE = "tiny-sdxl.safetensors"
 
 RESNET = [("norm1", "in_layers.0"), ("conv1", "in_layers.2"), ("norm2", "out_layers.0"), ("conv2", "out_layers.3"),
@@ -193,13 +193,13 @@ tags:
 
 Random weights, for tests only. The images it makes are noise.
 
-The weights of [julienkay/tiny-stable-diffusion-xl-pipe-onnx](https://huggingface.co/julienkay/tiny-stable-diffusion-xl-pipe-onnx)
+The weights of [doji-tech/tiny-stable-diffusion-xl-pipe-onnx](https://huggingface.co/doji-tech/tiny-stable-diffusion-xl-pipe-onnx)
 (the dummy components of the diffusers test `tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py`) in one
 `tiny-sdxl.safetensors` file, in the layout of the original Stability AI checkpoints. The folders hold the diffusers
 configs and tokenizers, so the repository also serves as the `config` of `from_single_file`:
 
 ```python
-StableDiffusionXLPipeline.from_single_file("tiny-sdxl.safetensors", config="julienkay/tiny-stable-diffusion-xl-pipe-single-file")
+StableDiffusionXLPipeline.from_single_file("tiny-sdxl.safetensors", config="doji-tech/tiny-stable-diffusion-xl-pipe-single-file")
 ```
 
 The regression tests of [tools.doji.diffusers](https://github.com/julienkay/com.doji.diffusers) use it.

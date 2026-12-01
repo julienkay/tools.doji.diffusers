@@ -11,10 +11,10 @@ Tiny GGUF files and reference data for the FLUX.3 [klein] GGUF tests of tools.do
   tiny_flux3_ae.safetensors     the same with the tensor names of Black Forest Labs, as ae.safetensors
 
 The pipeline reference runs the three of them as diffusers' Flux3DistilledModularPipeline does, with the tokenizer of
-julienkay/tiny-flux2-klein-pipe-onnx (the tokenizer of Qwen3).
+doji-tech/tiny-flux2-klein-pipe-onnx (the tokenizer of Qwen3).
 
 The references of the Q8_0 files come from diffusers and transformers with the values the files hold. The files go to
-<out> with a model card, for the repository julienkay/tiny-flux3-klein-pipe-gguf, and the reference data to
+<out> with a model card, for the repository doji-tech/tiny-flux3-klein-pipe-gguf, and the reference data to
 Tests/Editor/Resources.
 
   .venv/Scripts/python make_tiny_flux3_gguf.py write <out>
@@ -32,7 +32,7 @@ sys.path.insert(0, HERE)
 import make_tiny_gguf as gguf  # noqa: E402
 import make_tiny_pipelines as tiny  # noqa: E402
 
-REPO = "julienkay/tiny-flux3-klein-pipe-gguf"
+REPO = "doji-tech/tiny-flux3-klein-pipe-gguf"
 
 README = """---
 license: apache-2.0

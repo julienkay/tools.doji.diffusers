@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     /// Flux3Transformer2DModel with the tensor names of Black Forest Labs, and a tiny random Qwen3-VL language model with
     /// the tensor names of llama.cpp. The files and the reference data come from
     /// tools/tiny_pipelines/make_tiny_flux3_gguf.py, and
-    /// the files are in julienkay/tiny-flux3-klein-pipe-gguf.
+    /// the files are in doji-tech/tiny-flux3-klein-pipe-gguf.
     /// </summary>
     public class TinyFlux3GgufTest {
 

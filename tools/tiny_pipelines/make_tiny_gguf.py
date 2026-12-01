@@ -8,7 +8,7 @@ Tiny GGUF files and reference data for the GGUF tests of tools.doji.diffusers (T
 
 The references of the Q8_0 files come from diffusers and transformers with the values the files hold, so the C#
 models must match them as closely as those of the F32 files. The files go to <out> with a model card, for the
-repository julienkay/tiny-flux2-klein-pipe-gguf, and the reference data to Tests/Editor/Resources.
+repository doji-tech/tiny-flux2-klein-pipe-gguf, and the reference data to Tests/Editor/Resources.
 
   .venv/Scripts/python make_tiny_gguf.py write <out>
   .venv/Scripts/python make_tiny_gguf.py upload <out>
@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_tiny_pipelines as tiny  # noqa: E402
 
-REPO = "julienkay/tiny-flux2-klein-pipe-gguf"
+REPO = "doji-tech/tiny-flux2-klein-pipe-gguf"
 OUT = None  # set by main
 
 README = """---
@@ -41,7 +41,7 @@ tags:
 Random weights, for tests only. The images they make are noise.
 
 - `tiny_flux2_transformer.gguf`: the transformer of
-  [julienkay/tiny-flux2-klein-pipe-onnx](https://huggingface.co/julienkay/tiny-flux2-klein-pipe-onnx), with the tensor
+  [doji-tech/tiny-flux2-klein-pipe-onnx](https://huggingface.co/doji-tech/tiny-flux2-klein-pipe-onnx), with the tensor
   names of Black Forest Labs, as the GGUF files of `unsloth/FLUX.2-klein-4B-GGUF`.
 - `tiny_qwen3_text_encoder.gguf`: a tiny random Qwen3 model with the tensor names and metadata of llama.cpp.
 - `*_q8_0.gguf`: the same files in Q8_0.

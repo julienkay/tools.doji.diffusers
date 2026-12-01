@@ -6,10 +6,10 @@ diffusers fast test (diffusers 0.43.0), exported to ONNX:
 
 | Name   | Official test                                                        | Repository                                    |
 |--------|----------------------------------------------------------------------|-----------------------------------------------|
-| `sd`   | `tests/pipelines/stable_diffusion/test_stable_diffusion.py`          | `julienkay/tiny-stable-diffusion-1-pipe-onnx`  |
-| `sd2`  | `tests/pipelines/stable_diffusion_2/test_stable_diffusion.py`        | `julienkay/tiny-stable-diffusion-2-pipe-onnx`  |
-| `sdxl` | `tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py`    | `julienkay/tiny-stable-diffusion-xl-pipe-onnx` |
-| `flux2` | `tests/pipelines/flux2/test_pipeline_flux2_klein.py`                | `julienkay/tiny-flux2-klein-pipe-onnx`         |
+| `sd`   | `tests/pipelines/stable_diffusion/test_stable_diffusion.py`          | `doji-tech/tiny-stable-diffusion-1-pipe-onnx`  |
+| `sd2`  | `tests/pipelines/stable_diffusion_2/test_stable_diffusion.py`        | `doji-tech/tiny-stable-diffusion-2-pipe-onnx`  |
+| `sdxl` | `tests/pipelines/stable_diffusion_xl/test_stable_diffusion_xl.py`    | `doji-tech/tiny-stable-diffusion-xl-pipe-onnx` |
+| `flux2` | `tests/pipelines/flux2/test_pipeline_flux2_klein.py`                | `doji-tech/tiny-flux2-klein-pipe-onnx`         |
 
 optimum cannot export FLUX.2, so `export-flux2` exports it with `tools/flux2/flux2_onnx.py` (torch.onnx and
 onnxscript), in the `.venv` environment. Its tokenizer is the real one of `black-forest-labs/FLUX.2-klein-4B`.
