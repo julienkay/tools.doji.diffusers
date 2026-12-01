@@ -318,6 +318,10 @@ namespace Doji.AI.Diffusers {
                 _ops.ExecuteCommandBufferAndClear();
                 Tensor<float> noisePred = await Unet.ExecuteAsync(latentModelInput, timestep, promptEmbeds, addTextEmbeds, addTimeIds, sync,
                     downResiduals, midResidual);
+                if (downResiduals != null) {
+                    _ops.ExecuteCommandBufferAndClear();
+                    FreeControlNetResiduals();
+                }
 
                 // perform guidance
                 if (doClassifierFreeGuidance) {
@@ -350,6 +354,11 @@ namespace Doji.AI.Diffusers {
         {
             return Task.FromResult<(IReadOnlyList<Tensor<float>>, Tensor<float>)>((null, null));
         }
+
+        /// <summary>
+        /// Frees the residuals of <see cref="ControlNetResidualsAsync"/> after the UNet of the step ran.
+        /// </summary>
+        private protected virtual void FreeControlNetResiduals() { }
 
         /// <summary>
         /// Rescales <paramref name="noiseCfg"/> according to <paramref name="guidanceRescale"/>, as diffusers'
@@ -544,7 +553,13 @@ namespace Doji.AI.Diffusers {
             foreach (ModelRunner model in Models) {
                 model.EnableOffload(offload, keepInRam);
             }
+            ConfigureOffload(offload);
         }
+
+        /// <summary>
+        /// Sets which models <paramref name="offload"/> keeps on the GPU together.
+        /// </summary>
+        private protected virtual void ConfigureOffload(ModelOffload offload) { }
 
         /// <summary>
         /// Computes each attention of the models for a few queries at a time, like diffusers'
@@ -584,6 +599,7 @@ namespace Doji.AI.Diffusers {
             foreach (ModelRunner model in Models) {
                 model.EnableSequentialOffload(offload, keepInRam);
             }
+            ConfigureOffload(offload);
         }
 
         /// <summary>

@@ -41,6 +41,7 @@ namespace Doji.AI.Diffusers {
         {
             Controlnet = controlnet ?? throw new ArgumentNullException(nameof(controlnet));
             ControlImageProcessor = new VaeImageProcessor(vaeScaleFactor: VaeScaleFactor, doNormalize: false, backend: backend);
+            _residualOps = new Ops(backend);
         }
 
         public override StableDiffusionXLControlNetParameters GetDefaultParameters() {
@@ -141,9 +142,21 @@ namespace Doji.AI.Diffusers {
             float[] scales = ResidualScales(down.Length, condScale, _guessMode && !Controlnet.Config.GlobalPoolConditions);
             var scaled = new Tensor<float>[down.Length];
             for (int i = 0; i < down.Length; i++) {
-                scaled[i] = Unconditional(_ops.Mul(down[i], scales[i]), conditionalOnly);
+                scaled[i] = Unconditional(_residualOps.Mul(down[i], scales[i]), conditionalOnly);
             }
-            return (scaled, Unconditional(_ops.Mul(mid, scales[down.Length]), conditionalOnly));
+            Tensor<float> scaledMid = Unconditional(_residualOps.Mul(mid, scales[down.Length]), conditionalOnly);
+            _residualOps.ExecuteCommandBufferAndClear();
+            return (scaled, scaledMid);
+        }
+
+        /// <summary>
+        /// The residuals of one step, flushed after its UNet ran. The pipeline's own <c>_ops</c> would keep the
+        /// residuals of all steps until the end of the run.
+        /// </summary>
+        private readonly Ops _residualOps;
+
+        private protected override void FreeControlNetResiduals() {
+            _residualOps.FlushTensors();
         }
 
         /// <summary>
@@ -158,15 +171,20 @@ namespace Doji.AI.Diffusers {
 
         /// <summary>A residual of the conditional batch with zeros for the unconditional batch before it.</summary>
         private Tensor<float> Unconditional(Tensor<float> residual, bool conditionalOnly) {
-            return conditionalOnly ? _ops.Concatenate(_ops.Zeros<float>(residual.shape), residual, axis: 0) : residual;
+            return conditionalOnly ? _residualOps.Concatenate(_residualOps.Zeros<float>(residual.shape), residual, axis: 0) : residual;
         }
 
         protected override IEnumerable<ModelRunner> Models => base.Models.Append(Controlnet);
+
+        private protected override void ConfigureOffload(ModelOffload offload) {
+            offload.KeepTogether(Unet, Controlnet);
+        }
 
         public override void Dispose() {
             base.Dispose();
             Controlnet?.Dispose();
             ControlImageProcessor?.Dispose();
+            _residualOps?.Dispose();
         }
     }
 }

@@ -80,6 +80,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- `StableDiffusionXLControlNetPipeline` frees the ControlNet residuals of each step after the UNet ran. Before, it kept the residuals of all steps until the end of the image, so large images ran out of GPU memory.
+- With `EnableModelCpuOffload` or `EnableSequentialCpuOffload`, the UNet and the ControlNet stay on the GPU together, as in diffusers. Before, each step moved both of them to the GPU again.
 - `timestep_spacing: trailing` gives as many timesteps as inference steps, as diffusers does. Before, the schedulers added a timestep of -1 when the number of training timesteps was a multiple of the number of steps, so DDIM failed with an `IndexOutOfRangeException`.
 - `rescale_betas_zero_snr: true` gives the betas of diffusers. Before, it read past the end of an array, so DDIM, Euler and LCM failed when they were created.
 - The imported "Basic Stable Diffusion Sample" did not compile: its runtime assembly definition was outside the sample folder, so the import left it out. Each sample now has its own assembly and namespace: `Doji.Diffusers.Samples.BasicStableDiffusion` (namespace `Doji.AI.Diffusers.Samples.BasicStableDiffusion`) and `Doji.Diffusers.Samples.StreamDiffusionDemo`.

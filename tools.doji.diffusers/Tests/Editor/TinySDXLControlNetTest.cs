@@ -36,6 +36,19 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [TestCaseSource(nameof(Cases))]
         public void Latents_MatchDiffusers(string name, StableDiffusionXLControlNetParameters parameters) {
+            AssertMatchesDiffusers(_pipeline, name, parameters);
+        }
+
+        /// <summary>With model CPU offload, the UNet and the ControlNet stay on the GPU together; the result is the same.</summary>
+        [Test]
+        public void Latents_WithModelCpuOffload_MatchDiffusers() {
+            var controlnet = ControlNetModel.FromPretrained(TinyModels.SDXLControlNetModel);
+            using var pipeline = StableDiffusionXLControlNetPipeline.FromPretrained(TinyModels.SDXLControlNet, controlnet);
+            pipeline.EnableModelCpuOffload();
+            AssertMatchesDiffusers(pipeline, "default", new StableDiffusionXLControlNetParameters());
+        }
+
+        private static void AssertMatchesDiffusers(StableDiffusionXLControlNetPipeline pipeline, string name, StableDiffusionXLControlNetParameters parameters) {
             using Tensor<float> image = TestUtils.LoadTensorFromFile($"{Prefix}_image", new TensorShape(1, 3, 64, 64));
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", new TensorShape(1, 4, 32, 32));
             var steps = new List<float[]>();
@@ -45,7 +58,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             parameters.NumInferenceSteps = Steps;
             parameters.GuidanceScale = GuidanceScale;
             parameters.Callback = (step, timestep, stepLatents) => steps.Add(stepLatents.DownloadToArray());
-            using var result = _pipeline.Generate(parameters);
+            using var result = pipeline.Generate(parameters);
             Tensor<float> output = result.Images;
 
             Assert.That(steps.Count, Is.EqualTo(Steps));
