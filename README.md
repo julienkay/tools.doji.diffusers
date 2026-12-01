@@ -52,7 +52,7 @@ Models come from the Hugging Face Hub. In the Editor, [AI Model Hub](https://doc
 
 ## Performance
 
-Square FLUX.3 [klein] images with Q8_0 weights, 16 steps and flash attention. CPU offload (`EnableModelCpuOffload`) keeps only the active model on the GPU, which halves the memory it needs.
+For example, square FLUX.3 [klein] images on an RTX 3060 12 GB, with Q8_0 weights, 16 steps and flash attention. CPU offload (`EnableModelCpuOffload`) keeps only the active model on the GPU, which halves the memory it needs.
 
 | Size | CPU offload | Time per image | GPU memory |
 |---|:-:|--:|--:|
@@ -61,7 +61,7 @@ Square FLUX.3 [klein] images with Q8_0 weights, 16 steps and flash attention. CP
 | 768 px | ✓ | 95 s | 5.8 GB |
 | 1024 px | ✓ | 172 s | 7.3–8.3 GB |
 
-<sub>RTX 3060 12 GB, Unity 6000.3.8f1, Direct3D 11, Inference Engine 2.6.1, November 2026. GPU memory is the peak above idle.</sub>
+<sub>Unity 6000.3.8f1, Direct3D 11, Inference Engine 2.6.1, November 2026. GPU memory is the peak above idle.</sub>
 
 ## Development
 
