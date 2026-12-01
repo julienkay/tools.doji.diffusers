@@ -96,3 +96,7 @@ Thumbs.db
 # Local scratch: generated images, test scripts, old Resources models
 /[Aa]ssets/
 /out.txt
+
+# Probe and showcase output
+/gguf_flux_match_*.txt
+/showcase_out/
