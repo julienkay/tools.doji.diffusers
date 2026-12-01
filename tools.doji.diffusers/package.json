@@ -19,8 +19,7 @@
     "tools.doji.transformers": "0.2.0",
     "tools.doji.formats.gguf": "0.1.0",
     "tools.doji.formats.safetensors": "0.1.0",
-    "tools.doji.sentis-utils": "0.1.1",
-    "tools.doji.pngcs": "0.0.0"
+    "tools.doji.sentis-utils": "0.1.1"
   },
   "author": {
     "name": "Doji Technologies",

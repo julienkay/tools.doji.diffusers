@@ -79,7 +79,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             Assert.That(pipeline.Transformer, Is.SameAs(transformer));
             var steps = new List<float[]>();
             using Tensor<float> latents = TestUtils.LoadTensorFromFile("tiny_flux2_latents", new TensorShape(1, 4, 16, 16));
-            Tensor<float> image = pipeline.Generate(new Parameters() {
+            using var output = pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = 32,
                 Height = 32,
@@ -91,7 +91,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             for (int i = 0; i < steps.Count; i++) {
                 TestUtils.AssertClose(TestUtils.LoadFromFile($"tiny_flux2_step_{i}"), steps[i], 1e-3f, $"latents after step {i}");
             }
-            Assert.That(image.DownloadToArray().Any(float.IsNaN), Is.False);
+            Assert.That(output.Images.DownloadToArray().Any(float.IsNaN), Is.False);
         }
     }
 }

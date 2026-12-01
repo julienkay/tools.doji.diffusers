@@ -20,7 +20,7 @@ namespace Doji.AI.Diffusers {
     /// the repository of the model does not store: 16 steps, a static shift of 6.93, the hidden states of layers 4, 8,
     /// ..., 32 of Qwen3-VL, and the prompt padded to a multiple of 80 tokens.
     /// </remarks>
-    public class Flux3KleinPipeline : DiffusionPipeline, ITxt2ImgPipeline {
+    public class Flux3KleinPipeline : DiffusionPipeline<Text2ImageParameters, ImagePipelineOutput>, IText2ImagePipeline {
 
         /// <summary>The text encoder layers whose hidden states make the prompt embeddings.</summary>
         public static readonly int[] TextEncoderOutLayers = { 4, 8, 12, 16, 20, 24, 28, 32 };
@@ -65,8 +65,8 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         private int SizeMultiple => VaeScaleFactor * 2;
 
-        public override Parameters GetDefaultParameters() {
-            return new Parameters() {
+        public override Text2ImageParameters GetDefaultParameters() {
+            return new Text2ImageParameters() {
                 Height = 1024,
                 Width = 1024,
                 NumInferenceSteps = 16,
@@ -77,13 +77,18 @@ namespace Doji.AI.Diffusers {
 
         protected override void CheckInputs() {
             base.CheckInputs();
+            if (negativePrompt != null) {
+                throw new ArgumentException($"{GetType().Name} does not support a negative prompt yet.");
+            }
+            if (guidanceRescale > 0f) {
+                throw new ArgumentException($"{GetType().Name} does not support `GuidanceRescale`.");
+            }
             if (height % SizeMultiple != 0 || width % SizeMultiple != 0) {
                 throw new ArgumentException($"`height` and `width` have to be divisible by {SizeMultiple} but are {height} and {width}.");
             }
         }
 
-        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            InitGenerate(parameters);
+        protected override async Task<ImagePipelineOutput> RunAsync(bool sync) {
             string text = prompt is SingleInput single ? single.Text : throw new ArgumentException("Batches of prompts are not supported yet.");
             Tensor<float> promptEmbeds = await EncodePromptAsync(text, sync);
             Tensor<float> txtIds = TextIds(promptEmbeds.shape[1]);
@@ -124,8 +129,7 @@ namespace Doji.AI.Diffusers {
             _ops.ExecuteCommandBufferAndClear();
             Tensor<float> image = await VaeDecoder.ExecuteAsync(unpacked, sync);
             image = _ops.Clip(ImageProcessor.PostProcess(image), 0f, 1f);
-            _ops.ExecuteCommandBufferAndClear();
-            return image;
+            return new ImagePipelineOutput(OwnedCopy(image), CreateMetadata());
         }
 
         /// <summary>

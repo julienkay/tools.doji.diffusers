@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers {
     /// <remarks>
     /// StableDiffusionXLPipeline of diffusers (pipeline_stable_diffusion_xl.py).
     /// </remarks>
-    public partial class StableDiffusionXLPipeline : StableDiffusionXLPipelineBase, ITxt2ImgPipeline {
+    public partial class StableDiffusionXLPipeline : StableDiffusionXLPipelineBase<StableDiffusionXLParameters>, IText2ImagePipeline {
 
         public StableDiffusionXLPipeline(
             VaeDecoder vaeDecoder,
@@ -22,8 +22,8 @@ namespace Doji.AI.Diffusers {
             CLIPTokenizer tokenizer2,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, backend) { }
 
-        public override Parameters GetDefaultParameters() {
-            return new Parameters() {
+        public override StableDiffusionXLParameters GetDefaultParameters() {
+            return new StableDiffusionXLParameters() {
                 Height = Unet.Config.SampleSize * VaeScaleFactor,
                 Width = Unet.Config.SampleSize * VaeScaleFactor,
                 NumInferenceSteps = 50,
@@ -35,20 +35,24 @@ namespace Doji.AI.Diffusers {
             };
         }
 
-        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            InitGenerate(parameters);
-            originalSize ??= (height, width);
-            targetSize ??= (height, width);
+        protected override async Task<ImagePipelineOutput> RunAsync(bool sync) {
+            Parameters.OriginalSize ??= (height, width);
+            Parameters.TargetSize ??= (height, width);
 
             var embeddings = await EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt, sync: sync);
 
             Scheduler.SetTimesteps(numInferenceSteps);
             PrepareLatents();
 
-            Tensor<float> addTimeIds = GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, targetSize.Value.width, targetSize.Value.height);
+            var target = Parameters.TargetSize.Value;
+            Tensor<float> addTimeIds = GetAddTimeIds(Parameters.OriginalSize.Value, Parameters.CropsCoordsTopLeft.Value, target.height, target.width);
 
             latents = await DenoiseAsync(Scheduler.Timesteps, embeddings, sync, addTimeIds, addTimeIds);
-            return await DecodeAsync(latents, sync);
+            return new ImagePipelineOutput(OwnedCopy(await DecodeAsync(latents, sync)), CreateMetadata());
         }
+
+        ImagePipelineOutput IText2ImagePipeline.Generate(Text2ImageParameters parameters) => SyncTask.Run(GenerateAsync(parameters, sync: true));
+
+        Task<ImagePipelineOutput> IText2ImagePipeline.GenerateAsync(Text2ImageParameters parameters) => GenerateAsync(parameters, sync: false);
     }
 }

@@ -8,7 +8,8 @@ using Doji.AI.Diffusers;
 var pipe = await StableDiffusionXLPipeline.FromSingleFileAsync(
     "RunDiffusion/Juggernaut-XI-v11", "Juggernaut-XI-byRunDiffusion.safetensors",
     config: "RunDiffusion/Juggernaut-XI-v11");
-var image = await pipe.GenerateAsync("A photo of a red fox in a snowy forest");
+using var output = await pipe.GenerateAsync(new StableDiffusionXLParameters { Prompt = "A photo of a red fox in a snowy forest" });
+output.SaveAsPng("fox.png");
 ```
 
 ## Manual

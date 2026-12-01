@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers {
     /// <remarks>
     /// StableDiffusionPipeline of diffusers (pipeline_stable_diffusion.py).
     /// </remarks>
-    public partial class StableDiffusionPipeline : DiffusionPipeline, ITxt2ImgPipeline {
+    public partial class StableDiffusionPipeline : DiffusionPipeline<Text2ImageParameters, ImagePipelineOutput>, IText2ImagePipeline {
 
         public StableDiffusionPipeline(
             VaeDecoder vaeDecoder,
@@ -20,8 +20,8 @@ namespace Doji.AI.Diffusers {
             Unet unet,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend) { }
 
-        public override Parameters GetDefaultParameters() {
-            return new Parameters() {
+        public override Text2ImageParameters GetDefaultParameters() {
+            return new Text2ImageParameters() {
                 Height = Unet.Config.SampleSize * VaeScaleFactor,
                 Width = Unet.Config.SampleSize * VaeScaleFactor,
                 NumInferenceSteps = 50,
@@ -32,16 +32,14 @@ namespace Doji.AI.Diffusers {
             };
         }
 
-        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            InitGenerate(parameters);
-
+        protected override async Task<ImagePipelineOutput> RunAsync(bool sync) {
             var embeddings = await EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt, sync: sync);
 
             Scheduler.SetTimesteps(numInferenceSteps);
             PrepareLatents();
 
             latents = await DenoiseAsync(Scheduler.Timesteps, embeddings, sync);
-            return await DecodeAsync(latents, sync);
+            return new ImagePipelineOutput(OwnedCopy(await DecodeAsync(latents, sync)), CreateMetadata());
         }
     }
 }

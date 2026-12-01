@@ -19,13 +19,15 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
         }
 
         private async void OnGenerateClicked() {
-            UI.Txt2Img(PromptField.text);
-            /*try {
+            GenerateButton.interactable = false;
+            try {
                 await UI.Txt2ImgAsync(PromptField.text);
-            } catch (Exception ex) {
-                throw ex;
-            }*/
-            ResultImage.texture = UI.Result;
+                ResultImage.texture = UI.Result;
+            } catch (Exception e) {
+                Debug.LogException(e);
+            } finally {
+                GenerateButton.interactable = true;
+            }
         }
     }
 }

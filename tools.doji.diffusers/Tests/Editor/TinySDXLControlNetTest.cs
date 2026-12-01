@@ -29,13 +29,13 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         public static readonly object[] Cases = {
-            new object[] { "default", new Parameters() },
-            new object[] { "guess", new Parameters { GuessMode = true } },
-            new object[] { "scale", new Parameters { ControlnetConditioningScale = 0.5f, ControlGuidanceEnd = 0.5f } },
+            new object[] { "default", new StableDiffusionXLControlNetParameters() },
+            new object[] { "guess", new StableDiffusionXLControlNetParameters { GuessMode = true } },
+            new object[] { "scale", new StableDiffusionXLControlNetParameters { ControlnetConditioningScale = 0.5f, ControlGuidanceEnd = 0.5f } },
         };
 
         [TestCaseSource(nameof(Cases))]
-        public void Latents_MatchDiffusers(string name, Parameters parameters) {
+        public void Latents_MatchDiffusers(string name, StableDiffusionXLControlNetParameters parameters) {
             using Tensor<float> image = TestUtils.LoadTensorFromFile($"{Prefix}_image", new TensorShape(1, 3, 64, 64));
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", new TensorShape(1, 4, 32, 32));
             var steps = new List<float[]>();
@@ -45,7 +45,8 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             parameters.NumInferenceSteps = Steps;
             parameters.GuidanceScale = GuidanceScale;
             parameters.Callback = (step, timestep, stepLatents) => steps.Add(stepLatents.DownloadToArray());
-            Tensor<float> output = _pipeline.Generate(parameters);
+            using var result = _pipeline.Generate(parameters);
+            Tensor<float> output = result.Images;
 
             Assert.That(steps.Count, Is.EqualTo(Steps));
             for (int i = 0; i < Steps; i++) {

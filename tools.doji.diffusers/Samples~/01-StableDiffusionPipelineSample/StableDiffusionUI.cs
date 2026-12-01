@@ -18,8 +18,12 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
         public float GuidanceScale = 7.5f;
         public Texture2D InputImage;
 
-        public RenderTexture Result;
-        private StableDiffusion _stableDiffusion;
+        /// <summary>The last generated image.</summary>
+        public Texture Result;
+        private Texture2D _result;
+
+        private IImage2ImagePipeline _img2Img;
+        private IText2ImagePipeline _txt2Img;
 
         private const string _negativePrompts = "worst quality, normal quality, low quality, low res, blurry, text, watermark, logo, banner, extra digits, cropped, jpeg artifacts, signature, username, error, sketch ,duplicate, ugly, monochrome, horror, geometry, mutation, disgusting";
 
@@ -32,12 +36,12 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
             }
             ModelDropdown.options = options;
             ModelDropdown.onValueChanged.AddListener(OnModelChanged);
-            ModelDropdown.value = (int)Model; 
+            ModelDropdown.value = (int)Model;
         }
 
         private async void OnModelChanged(int modelIndex) {
             var model = ((Model)modelIndex).GetModelId(CustomModel);
-            if (_stableDiffusion?.ModelId != model) {
+            if (_img2Img?.ModelId != model) {
                 await LoadModelAsync(model);
             }
         }
@@ -45,15 +49,16 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
         /// <summary>
         /// Loads a model through AI Model Hub. Models other than SD-Turbo must be listed in the project's
         /// model-hub manifest (Project Settings > Doji > AI > AI Model Hub) and downloaded first.
+        /// The text-to-image pipeline shares the models of the image-to-image pipeline.
         /// </summary>
         private async Task LoadModelAsync(string model) {
-            _stableDiffusion?.Dispose();
-            _stableDiffusion = null;
+            DisposePipelines();
             if (ModelInfo != null) {
                 ModelInfo.text = $"Loading {model}...";
             }
             try {
-                _stableDiffusion = await StableDiffusion.FromPretrainedAsync(model);
+                _img2Img = await AutoPipelineForImage2Image.FromPretrainedAsync(model);
+                _txt2Img = AutoPipelineForText2Image.FromPipe(_img2Img);
                 if (ModelInfo != null) {
                     ModelInfo.text = model;
                 }
@@ -65,35 +70,61 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
             }
         }
 
-        public void Txt2Img(string prompt) {
-            Result = _stableDiffusion.Result;
-            Metadata m = _stableDiffusion.Imagine(prompt, Resolution, Resolution, Steps, GuidanceScale, _negativePrompts);
-            PNGUtils.SaveToDisk(Result, ".", m);
-        }
-
         public async Task Txt2ImgAsync(string prompt) {
-            Result = _stableDiffusion.Result;
-            Metadata m = await _stableDiffusion.ImagineAsync(prompt, Resolution, Resolution, Steps, GuidanceScale, _negativePrompts);
-            PNGUtils.SaveToDisk(Result, ".", m);
+            using var output = await _txt2Img.GenerateAsync(new Text2ImageParameters {
+                Prompt = prompt,
+                NegativePrompt = _negativePrompts,
+                Width = Resolution,
+                Height = Resolution,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+            });
+            Show(output);
         }
 
-        public void Img2Img(string prompt, float strength) {
-            Result = _stableDiffusion.Result;
-            Metadata m = _stableDiffusion.Imagine(prompt, InputImage, Steps, GuidanceScale, _negativePrompts, strength: strength);
-            PNGUtils.SaveToDisk(Result, ".", m);
+        public async Task Img2ImgAsync(string prompt, float strength) {
+            using var output = await _img2Img.GenerateAsync(new Image2ImageParameters {
+                Prompt = prompt,
+                NegativePrompt = _negativePrompts,
+                Image = InputImage,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                Strength = strength,
+            });
+            Show(output);
+        }
+
+        /// <summary>
+        /// Shows the image and saves it with its generation parameters as a PNG file.
+        /// </summary>
+        private void Show(ImagePipelineOutput output) {
+            Destroy(_result);
+            _result = output.ToTexture();
+            Result = _result;
+            output.SaveAsPng($"{DateTime.Now:yyyyMMdd-HHmmss}-{output.Metadata.Parameters.Seed}.png");
+        }
+
+        private void DisposePipelines() {
+            if (_txt2Img != _img2Img) {
+                _txt2Img?.Dispose();
+            }
+            _img2Img?.Dispose();
+            _txt2Img = null;
+            _img2Img = null;
         }
 
         private void OnDestroy() {
-            _stableDiffusion?.Dispose();
+            DisposePipelines();
+            Destroy(_result);
         }
 
 #if UNITY_EDITOR
         private void OnValidate() {
-            if (_stableDiffusion == null)
+            if (_img2Img == null)
                 return;
 
             string model = Model.GetModelId(CustomModel);
-            if (_stableDiffusion.ModelId != model) {
+            if (_img2Img.ModelId != model) {
                 ModelDropdown.value = (int)Model;
             }
         }

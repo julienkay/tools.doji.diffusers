@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,9 +24,16 @@ namespace Doji.AI.Diffusers.Samples.BasicStableDiffusion {
             UI.InputImage = Input;
         }
 
-        private void OnGenerateClicked() {
-            UI.Img2Img(PromptField.text, Strength);
-            ResultImage.texture = UI.Result;
+        private async void OnGenerateClicked() {
+            GenerateButton.interactable = false;
+            try {
+                await UI.Img2ImgAsync(PromptField.text, Strength);
+                ResultImage.texture = UI.Result;
+            } catch (Exception e) {
+                Debug.LogException(e);
+            } finally {
+                GenerateButton.interactable = true;
+            }
         }
 
 #if UNITY_EDITOR

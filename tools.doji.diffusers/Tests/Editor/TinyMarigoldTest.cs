@@ -27,19 +27,19 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         public static readonly object[] Cases = {
-            new object[] { "native", 32, 32, new Parameters { ProcessingResolution = 0 } },
-            new object[] { "p16", 32, 32, new Parameters { ProcessingResolution = 16 } },
-            new object[] { "p16_bicubic", 32, 32, new Parameters {
+            new object[] { "native", 32, 32, new MarigoldDepthParameters { ProcessingResolution = 0 } },
+            new object[] { "p16", 32, 32, new MarigoldDepthParameters { ProcessingResolution = 16 } },
+            new object[] { "p16_bicubic", 32, 32, new MarigoldDepthParameters {
                 ProcessingResolution = 16, ResampleMethodInput = ResampleMethod.Bicubic, ResampleMethodOutput = ResampleMethod.NearestExact } },
-            new object[] { "p16_unmatched", 32, 32, new Parameters { ProcessingResolution = 16, MatchInputResolution = false } },
-            new object[] { "padded", 32, 21, new Parameters { ProcessingResolution = 0 } },
-            new object[] { "e3_mean", 32, 32, new Parameters {
+            new object[] { "p16_unmatched", 32, 32, new MarigoldDepthParameters { ProcessingResolution = 16, MatchInputResolution = false } },
+            new object[] { "padded", 32, 21, new MarigoldDepthParameters { ProcessingResolution = 0 } },
+            new object[] { "e3_mean", 32, 32, new MarigoldDepthParameters {
                 ProcessingResolution = 0, EnsembleSize = 3, EnsemblingOptions = new EnsemblingOptions { Reduction = EnsemblingOptions.ReductionMethod.Mean } } },
-            new object[] { "e4_median_b2", 32, 32, new Parameters { ProcessingResolution = 0, EnsembleSize = 4, BatchSize = 2, OutputUncertainty = true } },
+            new object[] { "e4_median_b2", 32, 32, new MarigoldDepthParameters { ProcessingResolution = 0, EnsembleSize = 4, BatchSize = 2, OutputUncertainty = true } },
         };
 
         [TestCaseSource(nameof(Cases))]
-        public void Prediction_MatchesDiffusers(string name, int height, int width, Parameters parameters) {
+        public void Prediction_MatchesDiffusers(string name, int height, int width, MarigoldDepthParameters parameters) {
             using Tensor<float> image = TestUtils.LoadTensorFromFile($"{Prefix}_{name}_image", new TensorShape(1, 3, height, width));
 
             // The preprocessed image: normalized, resized, padded.
@@ -56,15 +56,16 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             parameters.Image = image;
             parameters.Latents = latents;
             parameters.NumInferenceSteps = 1;
-            Tensor<float> prediction = _pipeline.Generate(parameters);
+            using var output = _pipeline.Generate(parameters);
+            Tensor<float> prediction = output.Prediction;
 
             int[] shape = Array.ConvertAll(TestUtils.LoadFromFile($"{Prefix}_{name}_prediction_shape"), v => (int)v);
             Assert.That(prediction.shape, Is.EqualTo(new TensorShape(shape)), "prediction shape");
             TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_{name}_prediction"), prediction.DownloadToArray(), 1e-3f, "prediction");
             if (parameters.OutputUncertainty == true) {
-                TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_{name}_uncertainty"), _pipeline.Uncertainty.DownloadToArray(), 1e-3f, "uncertainty");
+                TestUtils.AssertClose(TestUtils.LoadFromFile($"{Prefix}_{name}_uncertainty"), output.Uncertainty.DownloadToArray(), 1e-3f, "uncertainty");
             } else {
-                Assert.That(_pipeline.Uncertainty, Is.Null);
+                Assert.That(output.Uncertainty, Is.Null);
             }
         }
 
@@ -113,14 +114,14 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         [Test]
         public void Generate_RejectsUncertaintyWithoutEnsemble() {
             using Tensor<float> image = TestUtils.LoadTensorFromFile($"{Prefix}_native_image", new TensorShape(1, 3, 32, 32));
-            Assert.Throws<ArgumentException>(() => _pipeline.Generate(new Parameters { Image = image, NumInferenceSteps = 1, ProcessingResolution = 0, OutputUncertainty = true }));
+            Assert.Throws<ArgumentException>(() => _pipeline.Generate(new MarigoldDepthParameters { Image = image, NumInferenceSteps = 1, ProcessingResolution = 0, OutputUncertainty = true }));
         }
 
         [Test]
         public void Generate_RejectsAnImageOutsideTheUnitRange() {
             using var image = new Tensor<float>(new TensorShape(1, 3, 16, 16), new float[3 * 16 * 16]);
             image[0, 0, 0, 0] = 2f;
-            Assert.Throws<ArgumentException>(() => _pipeline.Generate(new Parameters { Image = image, NumInferenceSteps = 1, ProcessingResolution = 0 }));
+            Assert.Throws<ArgumentException>(() => _pipeline.Generate(new MarigoldDepthParameters { Image = image, NumInferenceSteps = 1, ProcessingResolution = 0 }));
         }
     }
 }

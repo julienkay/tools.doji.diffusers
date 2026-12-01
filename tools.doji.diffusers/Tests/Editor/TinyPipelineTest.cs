@@ -21,7 +21,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         protected virtual int Steps => 2;
 
         /// <summary>Loads the pipeline under test.</summary>
-        protected virtual DiffusionPipeline Load() => DiffusionPipeline.FromPretrained(Model);
+        protected virtual IText2ImagePipeline Load() => AutoPipelineForText2Image.FromPretrained(Model);
 
         /// <summary>
         /// The image slice the official diffusers test expects.
@@ -33,7 +33,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         /// </summary>
         protected virtual float OfficialTolerance => 1e-2f;
 
-        protected DiffusionPipeline _pipeline;
+        protected IText2ImagePipeline _pipeline;
         private readonly List<float[]> _steps = new List<float[]>();
         private float[] _image;
         private TensorShape _imageShape;
@@ -42,7 +42,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public void Generate() {
             _pipeline = Load();
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
-            Tensor<float> image = _pipeline.Generate(new Parameters() {
+            using var output = _pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -51,8 +51,8 @@ namespace Doji.AI.Diffusers.Editor.Tests {
                 Latents = latents,
                 Callback = (step, timestep, stepLatents) => _steps.Add(stepLatents.DownloadToArray()),
             });
-            _image = image.DownloadToArray();
-            _imageShape = image.shape;
+            _image = output.Images.DownloadToArray();
+            _imageShape = output.Images.shape;
         }
 
         [OneTimeTearDown]
@@ -76,7 +76,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             using var pipeline = Load();
             pipeline.EnableAttentionSlicing(maxScoreBytes: 1);
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
-            Tensor<float> image = pipeline.Generate(new Parameters() {
+            using var output = pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -84,7 +84,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
                 GuidanceScale = GuidanceScale,
                 Latents = latents,
             });
-            TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-4f, "image with attention slicing");
+            TestUtils.AssertClose(_image, output.Images.DownloadToArray(), 1e-4f, "image with attention slicing");
         }
 
         /// <summary>
@@ -95,7 +95,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             using var pipeline = Load();
             pipeline.EnableFlashAttention();
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
-            Tensor<float> image = pipeline.Generate(new Parameters() {
+            using var output = pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -103,7 +103,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
                 GuidanceScale = GuidanceScale,
                 Latents = latents,
             });
-            TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-4f, "image with flash attention");
+            TestUtils.AssertClose(_image, output.Images.DownloadToArray(), 1e-4f, "image with flash attention");
         }
 
         /// <summary>
@@ -113,7 +113,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public void Generate_GivesTheSameLatentsWhenRunAgain() {
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
             float[] firstStep = null;
-            _pipeline.Generate(new Parameters() {
+            using var output = _pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -132,7 +132,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public void Latents_MatchDiffusersWithGuidanceRescale() {
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
             var steps = new List<float[]>();
-            _pipeline.Generate(new Parameters() {
+            using var output = _pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -190,13 +190,79 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         [Test]
         public void Generate_RejectsANullPrompt() {
-            Assert.Throws<ArgumentException>(() => _pipeline.Generate(prompt: null));
+            Assert.Throws<ArgumentException>(() => _pipeline.Generate(new Text2ImageParameters()));
+        }
+
+        [Test]
+        public void Generate_RejectsTheParametersOfAnotherPipeline() {
+            var exception = Assert.Throws<ArgumentException>(() => _pipeline.Generate(new StableDiffusionXLParameters { Prompt = "test" }));
+            Assert.That(exception.Message, Does.Contain(nameof(StableDiffusionXLParameters)));
+        }
+
+        /// <summary>
+        /// The pipeline works on a copy: the caller can run the same parameters again.
+        /// </summary>
+        [Test]
+        public void Generate_DoesNotChangeTheParameters() {
+            var parameters = new Text2ImageParameters { Prompt = TinyModels.Prompt, Width = Size, Height = Size, NumInferenceSteps = 1 };
+            using var output = _pipeline.Generate(parameters);
+            Assert.That(parameters.Seed, Is.Null);
+            Assert.That(parameters.GuidanceScale, Is.Null);
+            Assert.That(parameters.NumInferenceSteps, Is.EqualTo(1));
+        }
+
+        /// <summary>
+        /// The metadata holds the seed the pipeline picked and the defaults it used, so the run can be repeated.
+        /// </summary>
+        [Test]
+        public void Output_MetadataHoldsTheSeedAndTheDefaults() {
+            using var output = _pipeline.Generate(new Text2ImageParameters { Prompt = TinyModels.Prompt, Width = Size, Height = Size, NumInferenceSteps = 1 });
+            var parameters = (Text2ImageParameters)output.Metadata.Parameters;
+            Assert.That(output.Metadata.Model, Is.EqualTo(TinyModels.SD));
+            Assert.That(output.Metadata.Pipeline, Is.EqualTo(nameof(StableDiffusionPipeline)));
+            Assert.That(parameters.Seed, Is.Not.Null);
+            Assert.That(parameters.GuidanceScale, Is.Not.Null);
+            Assert.That(parameters.Prompt.ToString(), Is.EqualTo(TinyModels.Prompt));
+
+            using var again = _pipeline.Generate(parameters);
+            TestUtils.AssertClose(output.Images.DownloadToArray(), again.Images.DownloadToArray(), 1e-5f, "image of the repeated run");
+        }
+
+        /// <summary>
+        /// A PNG file holds the metadata, which reads back with the parameters class of the pipeline.
+        /// </summary>
+        [Test]
+        public void Output_EncodeToPngKeepsTheMetadata() {
+            using var output = _pipeline.Generate(new Text2ImageParameters { Prompt = TinyModels.Prompt, Width = Size, Height = Size, NumInferenceSteps = 1, Seed = 7 });
+            byte[] png = output.EncodeToPng();
+            Metadata metadata = PngMetadata.Read(png);
+            Assert.That(metadata, Is.Not.Null);
+            Assert.That(metadata.Parameters, Is.TypeOf<Text2ImageParameters>());
+            Assert.That(metadata.Parameters.Seed, Is.EqualTo(7));
+
+            var texture = new UnityEngine.Texture2D(2, 2);
+            UnityEngine.Texture2D converted = output.ToTexture();
+            try {
+                Assert.That(UnityEngine.ImageConversion.LoadImage(texture, png), Is.True);
+                Assert.That((texture.width, texture.height), Is.EqualTo((Size, Size)));
+                // The PNG file and the texture have the same pixels, and the first row of the tensor is the top row.
+                var fromPng = texture.GetPixels32();
+                Assert.That(converted.GetPixels32(), Is.EqualTo(fromPng));
+                float[] pixels = output.Images.DownloadToArray();
+                for (int x = 0; x < Size; x++) {
+                    float expected = UnityEngine.Mathf.Clamp01(pixels[x]) * 255f;
+                    Assert.That((float)fromPng[(Size - 1) * Size + x].r, Is.EqualTo(expected).Within(0.51f), $"red of pixel ({x}, 0)");
+                }
+            } finally {
+                UnityEngine.Object.DestroyImmediate(texture);
+                UnityEngine.Object.DestroyImmediate(converted);
+            }
         }
 
         [Test]
         public void Img2Img_RejectsANullImage() {
-            var img2img = _pipeline.As<IImg2ImgPipeline>();
-            Assert.Throws<ArgumentException>(() => img2img.Generate("test", null));
+            using var img2img = AutoPipelineForImage2Image.FromPipe(_pipeline);
+            Assert.Throws<ArgumentException>(() => img2img.Generate(new Image2ImageParameters { Prompt = "test" }));
         }
     }
 
@@ -232,7 +298,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     /// reference data is the same.
     /// </summary>
     public class TinyPipelineTestSDXLSingleFile : TinyPipelineTestSDXL {
-        protected override DiffusionPipeline Load() => StableDiffusionXLPipeline.FromSingleFile(
+        protected override IText2ImagePipeline Load() => StableDiffusionXLPipeline.FromSingleFile(
             TinyModels.SDXLSingleFile, TinyModels.SDXLSingleFileName, config: TinyModels.SDXLSingleFile);
     }
 }

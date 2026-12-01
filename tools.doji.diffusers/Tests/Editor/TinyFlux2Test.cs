@@ -42,7 +42,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public void Generate() {
             _pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
-            Tensor<float> image = _pipeline.Generate(new Parameters() {
+            using var output = _pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -51,8 +51,8 @@ namespace Doji.AI.Diffusers.Editor.Tests {
                 Latents = latents,
                 Callback = (step, timestep, stepLatents) => _steps.Add(stepLatents.DownloadToArray()),
             });
-            _image = image.DownloadToArray();
-            _imageShape = image.shape;
+            _image = output.Images.DownloadToArray();
+            _imageShape = output.Images.shape;
         }
 
         [OneTimeTearDown]
@@ -195,7 +195,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
             pipeline.EnableAttentionSlicing(maxScoreBytes: 1);
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
-            Tensor<float> image = pipeline.Generate(new Parameters() {
+            using var output = pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -203,7 +203,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
                 GuidanceScale = GuidanceScale,
                 Latents = latents,
             });
-            TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-4f, "image with attention slicing");
+            TestUtils.AssertClose(_image, output.Images.DownloadToArray(), 1e-4f, "image with attention slicing");
         }
 
         /// <summary>
@@ -214,7 +214,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
             pipeline.EnableFlashAttention();
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
-            Tensor<float> image = pipeline.Generate(new Parameters() {
+            using var output = pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -222,7 +222,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
                 GuidanceScale = GuidanceScale,
                 Latents = latents,
             });
-            TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-4f, "image with flash attention");
+            TestUtils.AssertClose(_image, output.Images.DownloadToArray(), 1e-4f, "image with flash attention");
         }
 
         [Test]
@@ -231,7 +231,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             pipeline.VaeDecoder.UseTiling = true;
             pipeline.VaeDecoder.TileSize = Size / 2;
             using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
-            Tensor<float> image = pipeline.Generate(new Parameters() {
+            using var output = pipeline.Generate(new Text2ImageParameters() {
                 Prompt = TinyModels.Prompt,
                 Width = Size,
                 Height = Size,
@@ -239,8 +239,8 @@ namespace Doji.AI.Diffusers.Editor.Tests {
                 GuidanceScale = GuidanceScale,
                 Latents = latents,
             });
-            Assert.AreEqual(_imageShape, image.shape);
-            Assert.That(image.DownloadToArray(), Has.All.Matches<float>(v => !float.IsNaN(v)));
+            Assert.AreEqual(_imageShape, output.Images.shape);
+            Assert.That(output.Images.DownloadToArray(), Has.All.Matches<float>(v => !float.IsNaN(v)));
         }
 
         [TestCase(false, false)]
@@ -256,7 +256,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             }
             for (int run = 0; run < 2; run++) {
                 using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
-                Tensor<float> image = pipeline.Generate(new Parameters() {
+                using var output = pipeline.Generate(new Text2ImageParameters() {
                     Prompt = TinyModels.Prompt,
                     Width = Size,
                     Height = Size,
@@ -264,7 +264,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
                     GuidanceScale = GuidanceScale,
                     Latents = latents,
                 });
-                TestUtils.AssertClose(_image, image.DownloadToArray(), 1e-5f, $"image of run {run}");
+                TestUtils.AssertClose(_image, output.Images.DownloadToArray(), 1e-5f, $"image of run {run}");
             }
         }
     }

@@ -7,12 +7,10 @@ using Unity.InferenceEngine;
 
 namespace Doji.AI.Diffusers {
 
-    public delegate void PipelineCallback(int step, float timestep, Tensor<float> latents);
-
     /// <summary>
-    /// Base class of the pipelines. Each pipeline implements <see cref="GenerateAsync(Parameters, bool)"/> once:
-    /// <see cref="Generate(Parameters)"/> runs it synchronously and <see cref="GenerateAsync(Parameters)"/>
-    /// runs it over several frames.
+    /// Base class of the pipelines: the models, the steps that several pipelines share, and the memory options.
+    /// A pipeline derives from <see cref="DiffusionPipeline{TParameters, TOutput}"/>, which has its typed
+    /// <c>Generate</c> and <c>GenerateAsync</c>.
     /// </summary>
     public abstract partial class DiffusionPipeline : IDiffusionPipeline, IDisposable {
 
@@ -37,37 +35,35 @@ namespace Doji.AI.Diffusers {
 
         internal Ops _ops;
 
-        protected Parameters _parameters;
+        /// <summary>
+        /// The parameters of the current run: a copy of the given parameters with the defaults filled in.
+        /// </summary>
+        private protected PipelineParameters _parameters;
 
 #pragma warning disable IDE1006 // Naming Styles
 
-        /* Parameters accessors for convenience
-         * only valid inside Generate() calls */
+        /* Accessors of the parameters of the current run, named like the arguments of diffusers. */
 
-        protected Input prompt { get => _parameters.Prompt; set => _parameters.Prompt = value; }
-        protected int height { get => _parameters.Height.Value; set => _parameters.Height = value; }
-        protected int width { get => _parameters.Width.Value; set => _parameters.Width = value; }
+        private Text2ImageParameters TextParameters => _parameters as Text2ImageParameters
+            ?? throw new InvalidOperationException($"{GetType().Name} has no text-to-image parameters.");
+
+        protected Input prompt { get => TextParameters.Prompt; set => TextParameters.Prompt = value; }
+        protected int height { get => TextParameters.Height.Value; set => TextParameters.Height = value; }
+        protected int width { get => TextParameters.Width.Value; set => TextParameters.Width = value; }
         protected int numInferenceSteps { get => _parameters.NumInferenceSteps.Value; set => _parameters.NumInferenceSteps = value; }
-        protected float guidanceScale { get => _parameters.GuidanceScale.Value; set => _parameters.GuidanceScale = value; }
-        protected Input negativePrompt { get => _parameters.NegativePrompt; set => _parameters.NegativePrompt = value; }
-        protected int numImagesPerPrompt { get => _parameters.NumImagesPerPrompt.Value; set => _parameters.NumImagesPerPrompt = value; }
-        protected float eta { get => _parameters.Eta.Value; set => _parameters.Eta = value; }
+        protected float guidanceScale { get => TextParameters.GuidanceScale.Value; set => TextParameters.GuidanceScale = value; }
+        protected Input negativePrompt { get => TextParameters.NegativePrompt; set => TextParameters.NegativePrompt = value; }
+        protected int numImagesPerPrompt => TextParameters.NumImagesPerPrompt ?? 1;
+        protected float eta => TextParameters.Eta ?? 0f;
         protected int? seed { get => _parameters.Seed; set => _parameters.Seed = value; }
         protected System.Random generator { get; set; }
-        protected Tensor<float> latents { get => _parameters.Latents; set => _parameters.Latents = value; }
-        protected float guidanceRescale { get => _parameters.GuidanceRescale.Value; set => _parameters.GuidanceRescale = value; }
-        protected PipelineCallback callback { get => _parameters.Callback; set => _parameters.Callback = value; }
-        protected Tensor<float> image { get => _parameters.Image; set => _parameters.Image = value; }
-        protected float strength { get => _parameters.Strength.Value; set => _parameters.Strength = value; }
-        protected float controlnetConditioningScale { get => _parameters.ControlnetConditioningScale.Value; set => _parameters.ControlnetConditioningScale = value; }
-        protected bool guessMode { get => _parameters.GuessMode.Value; set => _parameters.GuessMode = value; }
-        protected float controlGuidanceStart { get => _parameters.ControlGuidanceStart.Value; set => _parameters.ControlGuidanceStart = value; }
-        protected float controlGuidanceEnd { get => _parameters.ControlGuidanceEnd.Value; set => _parameters.ControlGuidanceEnd = value; }
-        protected (int width, int height)? originalSize { get => _parameters.OriginalSize; set => _parameters.OriginalSize = value; }
-        protected (int x, int y)? cropsCoordsTopLeft { get => _parameters.CropsCoordsTopLeft; set => _parameters.CropsCoordsTopLeft = value; }
-        protected (int width, int height)? targetSize { get => _parameters.TargetSize; set => _parameters.TargetSize = value; }
-        protected float aestheticScore { get => _parameters.AestheticScore.Value; set => _parameters.AestheticScore = value; }
-        protected float negativeAestheticScore { get => _parameters.NegativeAestheticScore.Value; set => _parameters.NegativeAestheticScore = value; }
+        protected Tensor<float> latents { get; set; }
+        protected float guidanceRescale => TextParameters.GuidanceRescale ?? 0f;
+        protected PipelineCallback callback => _parameters.Callback;
+
+        /// <summary>The input image of the current run as a tensor, or null.</summary>
+        protected Tensor<float> image { get; set; }
+
         protected int batchSize { get; set; } = 1;
 
         /// <summary>
@@ -117,98 +113,91 @@ namespace Doji.AI.Diffusers {
             : this(pipe.VaeDecoder, pipe.TextEncoder, pipe.Tokenizer, pipe.Scheduler.Copy(), pipe.Unet, pipe._ops.BackendType) {
             ModelId = pipe.ModelId;
             Config = pipe.Config;
+            SharesModels = true;
         }
 
         /// <summary>
-        /// Applies default values for the specific pipeline.
+        /// Whether the models belong to another pipeline, which disposes them (<c>FromPipe</c> of the auto pipelines).
         /// </summary>
-        /// <param name="parameters">The parameters that were passed to the Generate() method.</param>
-        protected void SetParameterDefaults(Parameters parameters) {
-            // set the parameters that were passed by the user
+        private protected bool SharesModels { get; }
+
+        private bool _disposed;
+
+        /// <summary>
+        /// Starts a run with <paramref name="parameters"/>, a copy that the pipeline owns: fills in
+        /// <paramref name="defaults"/>, checks the inputs, and sets up the seed, the batch size and the input image.
+        /// </summary>
+        private protected void InitGenerate(PipelineParameters parameters, PipelineParameters defaults) {
+            _ops.FlushTensors();
+            ImageProcessor._ops.FlushTensors();
             _parameters = parameters;
-
-            // then make sure that all parameters that were not specified,
-            // have the default value defined by the pipeline
-            Parameters defaults = GetDefaultParameters();
-            _parameters.Height ??= defaults.Height;
-            _parameters.Width ??= defaults.Width;
-            _parameters.NumInferenceSteps ??= defaults.NumInferenceSteps;
-            _parameters.GuidanceScale ??= defaults.GuidanceScale;
-            _parameters.NegativePrompt ??= defaults.NegativePrompt;
-            _parameters.NumImagesPerPrompt ??= defaults.NumImagesPerPrompt;
-            _parameters.Eta ??= defaults.Eta;
-            _parameters.Seed ??= defaults.Seed;
-            _parameters.Latents ??= defaults.Latents;
-            _parameters.Callback ??= defaults.Callback;
-            _parameters.Image ??= defaults.Image;
-            _parameters.Strength ??= defaults.Strength;
-            _parameters.GuidanceRescale ??= defaults.GuidanceRescale;
-            _parameters.ControlnetConditioningScale ??= defaults.ControlnetConditioningScale;
-            _parameters.GuessMode ??= defaults.GuessMode;
-            _parameters.ControlGuidanceStart ??= defaults.ControlGuidanceStart;
-            _parameters.ControlGuidanceEnd ??= defaults.ControlGuidanceEnd;
-            _parameters.OriginalSize ??= defaults.OriginalSize;
-            _parameters.CropsCoordsTopLeft ??= defaults.CropsCoordsTopLeft;
-            _parameters.TargetSize ??= defaults.TargetSize;
-            _parameters.AestheticScore ??= defaults.AestheticScore;
-            _parameters.NegativeAestheticScore ??= defaults.NegativeAestheticScore;
-            _parameters.EnsembleSize ??= defaults.EnsembleSize;
-            _parameters.ProcessingResolution ??= defaults.ProcessingResolution;
-            _parameters.MatchInputResolution ??= defaults.MatchInputResolution;
-            _parameters.ResampleMethodInput ??= defaults.ResampleMethodInput;
-            _parameters.ResampleMethodOutput ??= defaults.ResampleMethodOutput;
-            _parameters.EnsemblingOptions ??= defaults.EnsemblingOptions;
-            _parameters.OutputUncertainty ??= defaults.OutputUncertainty;
-            _parameters.BatchSize ??= defaults.BatchSize;
+            _parameters.FillFrom(defaults);
+            latents = _parameters.Latents;
+            CheckInputs();
+            InitSeed();
+            // A pipeline without a prompt, such as Marigold, has a batch of one.
+            batchSize = _parameters is Text2ImageParameters t ? GetBatchSize(t.Prompt) : 1;
+            image = (_parameters as IImageParameters)?.Image?.ToTensor(_ops);
         }
 
         /// <summary>
-        /// The default parameters of this pipeline
+        /// Checks the parameters of the current run, as diffusers' <c>check_inputs</c>.
         /// </summary>
-        // override this in subclasses with default values of parameters in __call__ methods
-        public abstract Parameters GetDefaultParameters();
-
         protected virtual void CheckInputs() {
-            if (_parameters.Height is int h && _parameters.Width is int w && this is not IImg2ImgPipeline && (h % 8 != 0 || w % 8 != 0)) {
-                throw new ArgumentException($"`height` and `width` have to be divisible by 8 but are {h} and {w}.");
+            if (_parameters.Latents != null && _parameters.Seed != null) {
+                throw new ArgumentException("Both a seed and pre-generated noise has been passed. Please use either one or the other.");
+            }
+            if (_parameters is not Text2ImageParameters text) {
+                return;
+            }
+            if (text.Prompt == null) {
+                throw new ArgumentException("Please provide a 'Prompt' to generate images.");
+            }
+            if (text.Prompt is BatchInput prompts && prompts.Sequence.Count > 1) {
+                throw new ArgumentException($"Batches of prompts are not supported yet. `prompt` has {prompts.Sequence.Count} prompts.");
             }
             if (numImagesPerPrompt > 1) {
                 throw new ArgumentException($"More than one image per prompt not supported yet. `numImagesPerPrompt` was {numImagesPerPrompt}.");
             }
-            if (prompt is BatchInput prompts && prompts.Sequence.Count > 1) {
-                throw new ArgumentException($"Batches of prompts are not supported yet. `prompt` has {prompts.Sequence.Count} prompts.");
-            }
-            if (latents != null && seed != null) {
-                throw new ArgumentException($"Both a seed and pre-generated noise has been passed. Please use either one or the other.");
-            }
-            if (this is ITxt2ImgPipeline && prompt == null) {
-                throw new ArgumentException("Please provide a 'prompt' parameter to generate images.");
-            }
-            if ((this is IImg2ImgPipeline || this is IControlnetPipeline) && image == null) {
-                throw new ArgumentException($"Please provide an 'image' parameter to generate images using a {GetType()}.");
-            }
-            if (this is IImg2ImgPipeline && (strength < 0.0f || strength > 1.0f)) {
-                throw new ArgumentException($"The value of strength should be in [0.0, 1.0] but is {strength}");
+            if (_parameters is Image2ImageParameters img2img) {
+                if (text.Width != null || text.Height != null) {
+                    throw new ArgumentException($"{GetType().Name} takes the size of its image. Leave `Width` and `Height` null.");
+                }
+                if (img2img.Image == null) {
+                    throw new ArgumentException($"Please provide an 'Image' to generate images with a {GetType().Name}.");
+                }
+                if (img2img.Strength < 0.0f || img2img.Strength > 1.0f) {
+                    throw new ArgumentException($"The value of strength should be in [0.0, 1.0] but is {img2img.Strength}");
+                }
+            } else if (text.Height is int h && text.Width is int w && (h % 8 != 0 || w % 8 != 0)) {
+                throw new ArgumentException($"`height` and `width` have to be divisible by 8 but are {h} and {w}.");
             }
         }
 
-        public Metadata GetMetadata() {
+        /// <summary>
+        /// The metadata of the current run. Its parameters are a copy without the tensors and the callback.
+        /// </summary>
+        private protected Metadata CreateMetadata<TParameters>() where TParameters : PipelineParameters, new() {
+            var parameters = new TParameters();
+            parameters.FillFrom(_parameters);
+            parameters.Latents = null;
+            parameters.Callback = null;
             return new Metadata() {
                 Model = ModelId,
                 Pipeline = GetType().Name,
-                Sampler = Scheduler.GetType().Name,
-                Parameters = _parameters,
+                Scheduler = Scheduler?.GetType().Name,
+                Parameters = parameters,
             };
         }
 
-        protected void InitGenerate(Parameters parameters) {
-            _ops.FlushTensors();
-            ImageProcessor._ops.FlushTensors();
-            SetParameterDefaults(parameters);
-            CheckInputs();
-            InitSeed();
-            // A pipeline without a prompt, such as Marigold, has a batch of one.
-            batchSize = prompt == null ? 1 : GetBatchSize(prompt);
+        /// <summary>
+        /// A tensor with the values of <paramref name="tensor"/> that the caller owns, for an output.
+        /// </summary>
+        private protected Tensor<float> OwnedCopy(Tensor<float> tensor) {
+            Tensor<float> copy = _ops.Copy(tensor);
+            _ops.ExecuteCommandBufferAndClear();
+            _ops.TakeOwnership(copy);
+            return copy;
         }
 
         /// <summary>
@@ -218,82 +207,6 @@ namespace Doji.AI.Diffusers {
         private void InitSeed() {
             seed ??= new System.Random().Next();
             generator = new(seed.Value);
-        }
-
-        /// <summary>
-        /// Execute the pipeline to generate images.
-        /// </summary>
-        /// <param name="parameters">the parameters used to generate the image</param>
-        /// <returns>the resulting image tensor</returns>
-        public Tensor<float> Generate(Parameters parameters) {
-            return SyncTask.Run(GenerateAsync(parameters, sync: true));
-        }
-
-        /// <summary>
-        /// Execute the pipeline asynchronously, over several frames.
-        /// </summary>
-        public Task<Tensor<float>> GenerateAsync(Parameters parameters) {
-            return GenerateAsync(parameters, sync: false);
-        }
-
-        /// <summary>
-        /// Runs the pipeline. With <paramref name="sync"/>, the returned task is complete when this method returns.
-        /// </summary>
-        protected abstract Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync);
-
-        // TODO: this should be moved to ITxt2Img pipeline, because these defaults only
-        // make sense for that (e.g. no image parameters). Maybe 'FromPretrained' should
-        // return loaded pipeline as Itxt2Img then.
-        /// <summary>
-        /// Execute the pipeline to generate images.
-        /// </summary>
-        /// <remarks>
-        /// This is an overload for the most common generation parameters for convenience.
-        /// For more control and advanced pipeline usage, pass parameters via the
-        /// <see cref="Generate(Parameters)"/> method instead.
-        /// </remarks>
-        public Tensor<float> Generate(
-            string prompt,
-            int? width = null,
-            int? height = null,
-            int? numInferenceSteps = null,
-            float? guidanceScale = null,
-            string negativePrompt = null,
-            int? seed = null)
-        {
-            return Generate(TextParameters(prompt, width, height, numInferenceSteps, guidanceScale, negativePrompt, seed));
-        }
-
-        /// <summary>
-        /// Execute the pipeline to generate images asynchronously.
-        /// </summary>
-        /// <remarks>
-        /// This is an overload for the most common generation parameters for convenience.
-        /// For more control and advanced pipeline usage, pass parameters via the
-        /// <see cref="GenerateAsync(Parameters)"/> method instead.
-        /// </remarks>
-        public Task<Tensor<float>> GenerateAsync(
-            string prompt,
-            int? width = null,
-            int? height = null,
-            int? numInferenceSteps = null,
-            float? guidanceScale = null,
-            string negativePrompt = null,
-            int? seed = null)
-        {
-            return GenerateAsync(TextParameters(prompt, width, height, numInferenceSteps, guidanceScale, negativePrompt, seed));
-        }
-
-        private static Parameters TextParameters(string prompt, int? width, int? height, int? numInferenceSteps, float? guidanceScale, string negativePrompt, int? seed) {
-            return new Parameters() {
-                Prompt = prompt,
-                Width = width,
-                Height = height,
-                NumInferenceSteps = numInferenceSteps,
-                GuidanceScale = guidanceScale,
-                NegativePrompt = negativePrompt,
-                Seed = seed,
-            };
         }
 
         /// <summary>
@@ -645,12 +558,30 @@ namespace Doji.AI.Diffusers {
             }
         }
 
+        /// <summary>
+        /// Decodes large latents in overlapping tiles, like diffusers' <c>enable_vae_tiling</c>. This lowers the GPU
+        /// memory of large images. The tile size is <see cref="VaeDecoder.TileSize"/>.
+        /// </summary>
+        public void EnableVaeTiling() {
+            VaeDecoder.UseTiling = true;
+        }
+
+        /// <summary>
+        /// Disposes the models, unless they belong to the pipeline that this one was made from, and the scheduler.
+        /// The VAE encoder that <c>AutoPipelineForImage2Image.FromPipe</c> loads belongs to the new pipeline.
+        /// </summary>
         public virtual void Dispose() {
+            if (_disposed) {
+                return;
+            }
+            _disposed = true;
+            if (!SharesModels) {
+                VaeDecoder?.Dispose();
+                TextEncoder?.Dispose();
+                Unet?.Dispose();
+            }
             VaeEncoder?.Dispose();
-            VaeDecoder?.Dispose();
-            TextEncoder?.Dispose();
             Scheduler?.Dispose();
-            Unet?.Dispose();
             ImageProcessor?.Dispose();
             _ops?.Dispose();
         }

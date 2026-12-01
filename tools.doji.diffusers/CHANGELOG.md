@@ -28,7 +28,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `StableDiffusionXLPipeline.FromSingleFile` and `FromSingleFileAsync` load an SDXL checkpoint in one `.safetensors` file with the tensor names of Stability AI, for example `Juggernaut-XI-byRunDiffusion.safetensors` of `RunDiffusion/Juggernaut-XI-v11`, as diffusers' `from_single_file` does. The UNet, the VAE decoder and both text encoders come from the file. The configs, the tokenizers and the scheduler come from the diffusers repository `config`, by default `stabilityai/stable-diffusion-xl-base-1.0`. Only its json and txt files download. F16 weights of the linear layers stay float16 on the device.
 - Pipelines load parts in diffusers' own format: a part without a `.sentis` or `.onnx` file loads from its `.safetensors` weights. This works for the UNet, the VAE encoder and decoder, the CLIP text encoders and the ControlNet. The loader takes the `fp16` variant when the repository has it. A UNet built from `.safetensors` weights takes latents of any size, as diffusers' `upsample_size` does.
 - `StableDiffusionXLControlNetPipeline` runs a `ControlNetModel`, as diffusers' pipeline does with one ControlNet. `ControlNetModel.FromPretrained` loads a ControlNet in diffusers' format, for example `diffusers/controlnet-canny-sdxl-1.0`. The pipeline supports `ControlnetConditioningScale`, `GuessMode`, `ControlGuidanceStart` and `ControlGuidanceEnd`. The UNet must come from `.safetensors` weights or from a single checkpoint file: `StableDiffusionXLControlNetPipeline.FromSingleFile` loads it from one Stability AI checkpoint.
-- `MarigoldDepthPipeline` predicts depth from an image, as diffusers' `MarigoldDepthPipeline` does, for example with `prs-eth/marigold-depth-v1-1`. It supports `EnsembleSize`, `EnsemblingOptions`, `BatchSize` (the number of predictions per model run), `ProcessingResolution`, `MatchInputResolution`, `ResampleMethodInput`, `ResampleMethodOutput` and `OutputUncertainty`. `MarigoldDepthPipeline.Uncertainty` holds the uncertainty of an ensemble. The ensembling aligns the predictions in double precision.
+- `MarigoldDepthPipeline` predicts depth from an image, as diffusers' `MarigoldDepthPipeline` does, for example with `prs-eth/marigold-depth-v1-1`. It supports `EnsembleSize`, `EnsemblingOptions`, `BatchSize` (the number of predictions per model run), `ProcessingResolution`, `MatchInputResolution`, `ResampleMethodInput`, `ResampleMethodOutput` and `OutputUncertainty`. `MarigoldDepthOutput.Uncertainty` holds the uncertainty of an ensemble. The ensembling aligns the predictions in double precision.
+- `AutoPipelineForText2Image` and `AutoPipelineForImage2Image` load the pipeline that the `model_index.json` of a model names, like diffusers. `FromPipe` makes a pipeline from the models of another pipeline and loads nothing else, like diffusers' `from_pipe`.
+- Each pipeline family has its own parameters class: `Text2ImageParameters`, `Image2ImageParameters`, `StableDiffusionXLParameters`, `StableDiffusionXLImg2ImgParameters`, `StableDiffusionXLControlNetParameters` and `MarigoldDepthParameters`. A pipeline takes its own class or a base class of it, and rejects other classes with an `ArgumentException`. The pipeline works on a copy, so the same object can run again.
+- `Generate` and `GenerateAsync` return an output that owns its tensors: `ImagePipelineOutput` (`Images`) or `MarigoldDepthOutput` (`Prediction`, `Uncertainty`). Dispose it when done. `ToTexture`, `EncodeToPng` and `SaveAsPng` convert an image. `Metadata` holds the model, the pipeline, the scheduler and the parameters of the run, with the seed and the defaults filled in.
+- `Image` of the image parameters takes a `Texture` or a `Tensor<float>`.
+- `PngMetadata.Read` reads the metadata of a PNG file. `SaveAsPng` writes it into an `iTXt` chunk.
+- `DiffusionPipeline.EnableVaeTiling`, like diffusers' `enable_vae_tiling`.
 - `EulerAncestralDiscreteScheduler` accepts `prediction_type: sample`. diffusers raises an error there.
 - `EulerDiscreteScheduler` supports `rescale_betas_zero_snr`.
 
@@ -37,9 +43,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - In the Editor, a load of a model that the project does not have opens the load prompt of AI Model Hub instead of failing. The prompt offers only the files that the load reads: for a pipeline repository, `model_index.json`, the configs, the tokenizer files and one model file per part, without PyTorch weights, `safety_checker`, parts passed in, or `vae_encoder` for txt2img. For `FromSingleFile`, only the named files. Async loads wait for the download. Sync loads fail at once and load after the download. Before, the load failed, and you added the model to a manifest by hand.
 - `FromPretrained` and `FromPretrainedAsync` take the path of a folder on this device, as diffusers' `from_pretrained(path)` does. The folder needs `.sentis` files.
 - Models are delivered by AI Model Hub (`tools.doji.model-hub`). The package declares no model: list the models in the project's AI Model Hub manifest.
-- Added `FromPretrainedAsync` to all pipelines, `DiffusionPipeline.FromPretrainedImg2ImgAsync`, and `StableDiffusion.FromPretrainedAsync`. `FromPretrained` now loads through AI Model Hub without waiting.
-- Models are named by their Hugging Face repo id, a `string` such as `"julienkay/sd-turbo"`. `DiffusionPipeline.ModelInfo` is now `ModelId` and `StableDiffusion.Model` is now `ModelId`, both `string`.
-- `StableDiffusion.ModelId` and `Backend` are read-only. Create a new instance to switch models.
+- Added `FromPretrainedAsync` to all pipelines. `FromPretrained` now loads through AI Model Hub without waiting.
+- Models are named by their Hugging Face repo id, a `string` such as `"julienkay/sd-turbo"`. `DiffusionPipeline.ModelInfo` is now `ModelId`, a `string`.
 - Depends on `com.unity.ai.inference` 2.6.1 and Unity 6000.3.
 - Each pipeline implements its steps once. `Generate` runs them synchronously, `GenerateAsync` yields to the main thread while the models run.
 - `EncodePrompt` returns the positive and the negative embeddings separately, as diffusers' `encode_prompt` does. The denoising loop concatenates them.
@@ -52,13 +57,24 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `TextEncoder` output 0 of a CLIP text encoder built from `.safetensors` weights is `last_hidden_state`, as in the ONNX exports.
 - A `model_index.json` with an unknown pipeline class, and the conversion of a pipeline to a type that it cannot become (`PipelineUtils`), throw a `NotSupportedException`. Before, they threw a `NotImplementedException`.
 
+- The metadata key `sampler` is now `scheduler`. The package version in the metadata comes from the assembly, so it also works in IL2CPP and WebGL players. Before, it read the version from the assembly file, which players do not have.
+- The Basic Stable Diffusion sample uses `AutoPipelineForImage2Image` and `AutoPipelineForText2Image.FromPipe`.
+
 ### Removed
 
+- `StableDiffusion`, the wrapper that rendered to a `RenderTexture`. Use `AutoPipelineForText2Image` or `AutoPipelineForImage2Image`, and `ToTexture` of the output.
+- `Parameters`, the one parameters class of all pipelines. Use the parameters class of the pipeline.
+- `DiffusionPipeline.FromPretrainedImg2Img`, `FromPretrainedImg2ImgAsync` and `As<T>`. Use `AutoPipelineForImage2Image` and `FromPipe`.
+- `GetMetadata`. Use `Metadata` of the output.
+- `PNGUtils` and the dependency on `tools.doji.pngcs`. Use `SaveAsPng` and `PngMetadata`.
+- `ITxt2ImgPipeline`, `IImg2ImgPipeline` and `IControlnetPipeline`. Use `IText2ImagePipeline` and `IImage2ImagePipeline`.
+- The `Generate` overloads with single arguments, for example `Generate(string prompt, ...)`. Pass a parameters object.
+- `MarigoldDepthPipeline.Uncertainty`. Use `MarigoldDepthOutput.Uncertainty`.
 - The `*Async` partial classes of the pipelines, `SchedulerFloat`, `SchedulerInt`, `Scheduler.GetTimesteps` and the scheduler enumerator. Use `Scheduler.Timesteps`.
 - The `Project Settings > Diffusers > Model Hub` page, its downloader and the conversion window. Use `Window > AI Model Hub`.
 - Loading models from `Resources` and `StreamingAssets`.
 - Public `FromPretrained` methods of `Unet`, `TextEncoder`, `VaeEncoder`, `VaeDecoder` and `Scheduler`.
-- `DiffusionModel`, with its model constants, `ValidatedModels` and repository path constants. Pass the repo id as a `string`. The AI Model Hub manifest lists the models a project uses. The default model is `StableDiffusion.DefaultModel`.
+- `DiffusionModel`, with its model constants, `ValidatedModels` and repository path constants. Pass the repo id as a `string`. The AI Model Hub manifest lists the models a project uses.
 - The `NonZero` extension method, which was not implemented. Use `Ops.NonZero` of `tools.doji.sentis-utils`.
 
 ### Fixed

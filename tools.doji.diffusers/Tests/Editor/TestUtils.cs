@@ -60,17 +60,5 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             float[] data = LoadFromFile(fileName);
             return new Tensor<float>(shape, data);
         }
-
-        /// <summary>
-        /// Dumps a tensor to a png file.
-        /// </summary>
-        public static void ToFile(DiffusionPipeline sd, Tensor<float> generated) {
-            var m = sd.GetMetadata();
-            int width = m.Parameters.Width.Value;
-            int height = m.Parameters.Height.Value;
-            var tmp = RenderTexture.GetTemporary(width, height);
-            TextureConverter.RenderToTexture(generated, tmp);
-            PNGUtils.SaveToDisk(tmp, ".", m);
-        }
     }
 }

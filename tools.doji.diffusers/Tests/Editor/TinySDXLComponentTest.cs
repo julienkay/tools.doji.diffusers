@@ -11,11 +11,11 @@ namespace Doji.AI.Diffusers.Editor.Tests {
     /// </summary>
     public class TinySDXLComponentTest {
 
-        private DiffusionPipeline _pipeline;
+        private StableDiffusionXLPipeline _pipeline;
 
         [OneTimeSetUp]
         public void SetUp() {
-            _pipeline = DiffusionPipeline.FromPretrained(TinyModels.SDXL);
+            _pipeline = StableDiffusionXLPipeline.FromPretrained(TinyModels.SDXL);
         }
 
         [OneTimeTearDown]
@@ -58,7 +58,7 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         [Test]
         public void Generate_RejectsABatchOfPrompts() {
             BatchInput prompts = new BatchInput(new List<string>() { TinyModels.Prompt, "a cat" });
-            Assert.Throws<System.ArgumentException>(() => _pipeline.Generate(new Parameters() { Prompt = prompts, NumInferenceSteps = 1, Width = 64, Height = 64 }));
+            Assert.Throws<System.ArgumentException>(() => _pipeline.Generate(new StableDiffusionXLParameters() { Prompt = prompts, NumInferenceSteps = 1, Width = 64, Height = 64 }));
         }
     }
 }

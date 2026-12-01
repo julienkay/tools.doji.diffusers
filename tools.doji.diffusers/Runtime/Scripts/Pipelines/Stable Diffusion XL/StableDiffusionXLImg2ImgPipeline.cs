@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers {
     /// <remarks>
     /// StableDiffusionXLImg2ImgPipeline of diffusers (pipeline_stable_diffusion_xl_img2img.py).
     /// </remarks>
-    public partial class StableDiffusionXLImg2ImgPipeline : StableDiffusionXLPipelineBase, IImg2ImgPipeline {
+    public partial class StableDiffusionXLImg2ImgPipeline : StableDiffusionXLPipelineBase<StableDiffusionXLImg2ImgParameters>, IImage2ImagePipeline {
 
         public StableDiffusionXLImg2ImgPipeline(
             VaeEncoder vaeEncoder,
@@ -23,8 +23,8 @@ namespace Doji.AI.Diffusers {
             CLIPTokenizer tokenizer2,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, backend, vaeEncoder) { }
 
-        public override Parameters GetDefaultParameters() {
-            return new Parameters() {
+        public override StableDiffusionXLImg2ImgParameters GetDefaultParameters() {
+            return new StableDiffusionXLImg2ImgParameters() {
                 Strength = 0.3f,
                 NumInferenceSteps = 50,
                 GuidanceScale = 5.0f,
@@ -37,26 +37,24 @@ namespace Doji.AI.Diffusers {
             };
         }
 
-        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            InitGenerate(parameters);
-
+        protected override async Task<ImagePipelineOutput> RunAsync(bool sync) {
             var embeddings = await EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt, sync: sync);
 
             image = ImageProcessor.PreProcess(image);
 
             Scheduler.SetTimesteps(numInferenceSteps);
-            (float[] timesteps, _) = GetImg2ImgTimesteps(numInferenceSteps, strength);
+            (float[] timesteps, _) = GetImg2ImgTimesteps(numInferenceSteps, Parameters.Strength.Value);
             latents = await PrepareImg2ImgLatentsAsync(timesteps[0], sync);
 
             height = latents.shape[2] * VaeScaleFactor;
             width = latents.shape[3] * VaeScaleFactor;
-            originalSize ??= (height, width);
-            targetSize ??= (height, width);
+            Parameters.OriginalSize ??= (height, width);
+            Parameters.TargetSize ??= (height, width);
 
             (Tensor<float> addTimeIds, Tensor<float> addNegTimeIds) = GetImg2ImgAddTimeIds();
 
             latents = await DenoiseAsync(timesteps, embeddings, sync, addTimeIds, addNegTimeIds);
-            return await DecodeAsync(latents, sync);
+            return new ImagePipelineOutput(OwnedCopy(await DecodeAsync(latents, sync)), CreateMetadata());
         }
 
         /// <summary>
@@ -64,12 +62,19 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         private (Tensor<float>, Tensor<float>) GetImg2ImgAddTimeIds() {
             var config = (StableDiffusionXLPipelineConfig)Config;
+            var originalSize = Parameters.OriginalSize.Value;
+            var crops = Parameters.CropsCoordsTopLeft.Value;
             if (config.RequiresAestheticsScore) {
-                return (GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, aestheticScore),
-                        GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, negativeAestheticScore));
+                return (GetAddTimeIds(originalSize, crops, Parameters.AestheticScore.Value),
+                        GetAddTimeIds(originalSize, crops, Parameters.NegativeAestheticScore.Value));
             }
-            Tensor<float> addTimeIds = GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, targetSize.Value.width, targetSize.Value.height);
+            var target = Parameters.TargetSize.Value;
+            Tensor<float> addTimeIds = GetAddTimeIds(originalSize, crops, target.height, target.width);
             return (addTimeIds, addTimeIds);
         }
+
+        ImagePipelineOutput IImage2ImagePipeline.Generate(Image2ImageParameters parameters) => SyncTask.Run(GenerateAsync(parameters, sync: true));
+
+        Task<ImagePipelineOutput> IImage2ImagePipeline.GenerateAsync(Image2ImageParameters parameters) => GenerateAsync(parameters, sync: false);
     }
 }

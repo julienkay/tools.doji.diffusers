@@ -1,4 +1,5 @@
 using Doji.AI.Transformers;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,15 +33,94 @@ namespace Doji.AI.Diffusers {
     }
 
     /// <summary>
+    /// The arguments of <see cref="MarigoldDepthPipeline"/>.
+    /// </summary>
+    public class MarigoldDepthParameters : PipelineParameters, IImageParameters {
+
+        /// <summary>
+        /// The images to estimate the depth of, in [0, 1]. A <c>Texture</c> or a <c>Tensor&lt;float&gt;</c> of shape
+        /// (batch, 1 or 3, height, width) converts to it.
+        /// </summary>
+        [JsonIgnore]
+        public PipelineImageInput Image { get; set; }
+
+        /// <summary>
+        /// Number of ensemble predictions. Recommended values are 5 and higher for better precision, or 1 for faster inference.
+        /// </summary>
+        [JsonProperty("ensemble_size")]
+        public int? EnsembleSize { get; set; }
+
+        /// <summary>
+        /// Effective processing resolution. When set to `0`, matches the larger input image dimension.
+        /// This produces crisper predictions, but may also lead to the overall loss of global context.
+        /// Null resolves to the optimal value from the model config.
+        /// </summary>
+        [JsonProperty("processing_resolution")]
+        public int? ProcessingResolution { get; set; }
+
+        /// <summary>
+        /// When enabled, the output prediction is resized to match the input dimensions.
+        /// When disabled, the longer side of the output will equal to <see cref="ProcessingResolution"/>.
+        /// </summary>
+        [JsonProperty("match_input_resolution")]
+        public bool? MatchInputResolution { get; set; }
+
+        /// <summary>
+        /// Resampling method used to resize input images to <see cref="ProcessingResolution"/>.
+        /// </summary>
+        [JsonProperty("resample_method_input")]
+        public ResampleMethod? ResampleMethodInput { get; set; }
+
+        /// <summary>
+        /// Resampling method used to resize output predictions to match the input resolution.
+        /// </summary>
+        [JsonProperty("resample_method_output")]
+        public ResampleMethod? ResampleMethodOutput { get; set; }
+
+        /// <summary>
+        /// The number of predictions that each run of the models computes at once.
+        /// </summary>
+        [JsonProperty("batch_size")]
+        public int? BatchSize { get; set; }
+
+        /// <summary>
+        /// Extra arguments for precise ensembling control.
+        /// </summary>
+        [JsonProperty("ensembling_kwargs")]
+        public EnsemblingOptions EnsemblingOptions { get; set; }
+
+        /// <summary>
+        /// When enabled, <see cref="MarigoldDepthOutput.Uncertainty"/> holds the predictive uncertainty map. Needs an
+        /// <see cref="EnsembleSize"/> greater than 1.
+        /// </summary>
+        [JsonProperty("output_uncertainty")]
+        public bool? OutputUncertainty { get; set; }
+
+        internal override void FillFrom(PipelineParameters source) {
+            base.FillFrom(source);
+            if (source is MarigoldDepthParameters s) {
+                Image ??= s.Image;
+                EnsembleSize ??= s.EnsembleSize;
+                ProcessingResolution ??= s.ProcessingResolution;
+                MatchInputResolution ??= s.MatchInputResolution;
+                ResampleMethodInput ??= s.ResampleMethodInput;
+                ResampleMethodOutput ??= s.ResampleMethodOutput;
+                BatchSize ??= s.BatchSize;
+                EnsemblingOptions ??= s.EnsemblingOptions;
+                OutputUncertainty ??= s.OutputUncertainty;
+            }
+        }
+    }
+
+    /// <summary>
     /// Monocular depth estimation with Marigold, diffusers' <c>MarigoldDepthPipeline</c>, for example
     /// <c>prs-eth/marigold-depth-v1-1</c>. See <see href="https://marigoldmonodepth.github.io"/>.
     /// </summary>
     /// <remarks>
-    /// <see cref="DiffusionPipeline.Generate(Parameters)"/> returns the depth predictions in [0, 1], of shape
-    /// (images, 1, height, width): diffusers' <c>prediction</c> with <c>output_type="pt"</c>. The models load from
-    /// weights in diffusers' own format.
+    /// <c>Generate</c> returns the depth predictions in [0, 1], of shape (images, 1, height, width): diffusers'
+    /// <c>prediction</c> with <c>output_type="pt"</c>. The models load from weights in diffusers' own format.
     /// </remarks>
-    public partial class MarigoldDepthPipeline : DiffusionPipeline {
+    public partial class MarigoldDepthPipeline : DiffusionPipeline<MarigoldDepthParameters, MarigoldDepthOutput> {
 
         private MarigoldPipelineConfig _config;
         public override PipelineConfig Config {
@@ -50,25 +130,18 @@ namespace Doji.AI.Diffusers {
 
         public new MarigoldImageProcessor ImageProcessor { get; }
 
-        /// <summary>
-        /// The uncertainty of the last generation, of the shape of its prediction, when
-        /// <see cref="Parameters.OutputUncertainty"/> was set; otherwise null. It belongs to the pipeline: the next
-        /// generation frees it.
-        /// </summary>
-        public Tensor<float> Uncertainty { get; private set; }
-
         private bool ScaleInvariant => _config?.ScaleInvariant ?? true;
         private bool ShiftInvariant => _config?.ShiftInvariant ?? true;
 
 #pragma warning disable IDE1006 // Naming Styles
-        private int ensembleSize => _parameters.EnsembleSize.Value;
-        private int processingResolution => _parameters.ProcessingResolution.Value;
-        private bool matchInputResolution => _parameters.MatchInputResolution.Value;
-        private ResampleMethod resampleMethodInput => _parameters.ResampleMethodInput.Value;
-        private ResampleMethod resampleMethodOutput => _parameters.ResampleMethodOutput.Value;
-        private EnsemblingOptions ensemblingOptions => _parameters.EnsemblingOptions;
-        private bool outputUncertainty => _parameters.OutputUncertainty.Value;
-        private int marigoldBatchSize => _parameters.BatchSize.Value;
+        private int ensembleSize => Parameters.EnsembleSize.Value;
+        private int processingResolution => Parameters.ProcessingResolution.Value;
+        private bool matchInputResolution => Parameters.MatchInputResolution.Value;
+        private ResampleMethod resampleMethodInput => Parameters.ResampleMethodInput.Value;
+        private ResampleMethod resampleMethodOutput => Parameters.ResampleMethodOutput.Value;
+        private EnsemblingOptions ensemblingOptions => Parameters.EnsemblingOptions;
+        private bool outputUncertainty => Parameters.OutputUncertainty.Value;
+        private int marigoldBatchSize => Parameters.BatchSize.Value;
 #pragma warning restore IDE1006
 
         private Tensor<float> _emptyTextEmbedding;
@@ -88,8 +161,8 @@ namespace Doji.AI.Diffusers {
             ImageProcessor = new MarigoldImageProcessor(VaeScaleFactor);
         }
 
-        public override Parameters GetDefaultParameters() {
-            return new Parameters() {
+        public override MarigoldDepthParameters GetDefaultParameters() {
+            return new MarigoldDepthParameters() {
                 NumInferenceSteps = _config?.DefaultDenoisingSteps,
                 EnsembleSize = 1,
                 ProcessingResolution = _config?.DefaultProcessingResolution,
@@ -102,34 +175,8 @@ namespace Doji.AI.Diffusers {
             };
         }
 
-        /// <summary>
-        /// Estimates the depth of <paramref name="image"/>.
-        /// </summary>
-        /// <param name="image">Images in [0, 1] of shape (batch, 1 or 3, height, width).</param>
-        /// <param name="numInferenceSteps">Null uses the default of the model.</param>
-        /// <param name="ensembleSize">The number of predictions to ensemble per image.</param>
-        /// <param name="processingResolution">The longer edge of the image the model sees; 0 for the size of
-        /// <paramref name="image"/>. Null uses the default of the model.</param>
-        public Tensor<float> Generate(
-            Tensor<float> image,
-            int? numInferenceSteps = null,
-            int ensembleSize = 1,
-            int? processingResolution = null,
-            bool matchInputResolution = true,
-            int? seed = null)
-        {
-            return Generate(new Parameters() {
-                Image = image,
-                NumInferenceSteps = numInferenceSteps,
-                EnsembleSize = ensembleSize,
-                ProcessingResolution = processingResolution,
-                MatchInputResolution = matchInputResolution,
-                Seed = seed,
-            });
-        }
-
         protected override void CheckInputs() {
-            if (_parameters.NumInferenceSteps == null) {
+            if (Parameters.NumInferenceSteps == null) {
                 throw new ArgumentException("`num_inference_steps` is not specified and could not be resolved from the model config.");
             }
             if (numInferenceSteps < 1) {
@@ -144,7 +191,7 @@ namespace Doji.AI.Diffusers {
             if (ensembleSize == 1 && outputUncertainty) {
                 throw new ArgumentException("Computing uncertainty by setting `output_uncertainty=True` also requires setting `ensemble_size` greater than 1.");
             }
-            if (_parameters.ProcessingResolution == null) {
+            if (Parameters.ProcessingResolution == null) {
                 throw new ArgumentException("`processing_resolution` is not specified and could not be resolved from the model config.");
             }
             if (processingResolution < 0) {
@@ -159,14 +206,12 @@ namespace Doji.AI.Diffusers {
             if (latents != null && seed != null) {
                 throw new ArgumentException("`latents` and `seed` cannot be used together.");
             }
-            if (image == null) {
-                throw new ArgumentException($"Please provide an 'image' parameter to estimate depth with a {GetType().Name}.");
+            if (Parameters.Image == null) {
+                throw new ArgumentException($"Please provide an 'Image' to estimate depth with a {GetType().Name}.");
             }
         }
 
-        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            Uncertainty = null;
-            InitGenerate(parameters);
+        protected override async Task<MarigoldDepthOutput> RunAsync(bool sync) {
             int batch = marigoldBatchSize;
 
             // Empty text conditioning.
@@ -227,10 +272,10 @@ namespace Doji.AI.Diffusers {
                     uncertainty = MarigoldImageProcessor.ResizeAntialias(uncertainty, originalResolution.height, originalResolution.width, resampleMethodOutput, isAA: false);
                 }
             }
-            if (uncertainty != null) {
-                Uncertainty = _ops.NewTensor(new TensorShape(uncertainty.N, uncertainty.C, uncertainty.H, uncertainty.W), uncertainty.Data);
-            }
-            return _ops.NewTensor(new TensorShape(prediction.N, prediction.C, prediction.H, prediction.W), prediction.Data);
+            Tensor<float> uncertaintyTensor = uncertainty == null ? null
+                : new Tensor<float>(new TensorShape(uncertainty.N, uncertainty.C, uncertainty.H, uncertainty.W), uncertainty.Data);
+            var predictionTensor = new Tensor<float>(new TensorShape(prediction.N, prediction.C, prediction.H, prediction.W), prediction.Data);
+            return new MarigoldDepthOutput(predictionTensor, uncertaintyTensor, CreateMetadata());
         }
 
         /// <summary>The empty prompt, encoded once and kept by the pipeline.</summary>

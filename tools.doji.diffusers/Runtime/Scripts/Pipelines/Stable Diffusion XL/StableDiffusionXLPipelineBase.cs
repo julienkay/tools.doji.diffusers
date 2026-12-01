@@ -9,7 +9,8 @@ namespace Doji.AI.Diffusers {
     /// <summary>
     /// The parts that diffusers' SDXL pipelines have in common: two text encoders and the added time ids.
     /// </summary>
-    public abstract class StableDiffusionXLPipelineBase : DiffusionPipeline {
+    public abstract class StableDiffusionXLPipelineBase<TParameters> : DiffusionPipeline<TParameters, ImagePipelineOutput>, IStableDiffusionXLEncoders
+        where TParameters : PipelineParameters, new() {
 
         private StableDiffusionXLPipelineConfig _config;
         public override PipelineConfig Config {
@@ -45,9 +46,10 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Create a pipeline reusing the components of the given SDXL pipeline.
         /// </summary>
-        internal StableDiffusionXLPipelineBase(StableDiffusionXLPipelineBase pipe) : base(pipe) {
-            Tokenizer2 = pipe.Tokenizer2;
-            TextEncoder2 = pipe.TextEncoder2;
+        internal StableDiffusionXLPipelineBase(DiffusionPipeline pipe) : base(pipe) {
+            var encoders = (IStableDiffusionXLEncoders)pipe;
+            Tokenizer2 = encoders.Tokenizer2;
+            TextEncoder2 = encoders.TextEncoder2;
         }
 
         /// <summary>
@@ -133,7 +135,15 @@ namespace Doji.AI.Diffusers {
 
         public override void Dispose() {
             base.Dispose();
-            TextEncoder2?.Dispose();
+            if (!SharesModels) {
+                TextEncoder2?.Dispose();
+            }
         }
+    }
+
+    /// <summary>The second text encoder of an SDXL pipeline.</summary>
+    internal interface IStableDiffusionXLEncoders {
+        CLIPTokenizer Tokenizer2 { get; }
+        TextEncoder TextEncoder2 { get; }
     }
 }

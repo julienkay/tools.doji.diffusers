@@ -18,7 +18,7 @@ namespace Doji.AI.Diffusers {
     /// Flux2KleinPipeline of diffusers (pipeline_flux2_klein.py), for the ONNX layout that
     /// <c>tools/flux2/flux2_onnx.py</c> exports. Image conditioning is not supported yet.
     /// </remarks>
-    public partial class Flux2KleinPipeline : DiffusionPipeline, ITxt2ImgPipeline {
+    public partial class Flux2KleinPipeline : DiffusionPipeline<Text2ImageParameters, ImagePipelineOutput>, IText2ImagePipeline {
 
         /// <summary>
         /// The prompt length of the text encoder, diffusers' <c>max_sequence_length</c>.
@@ -60,8 +60,8 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         private int SizeMultiple => VaeScaleFactor * 2;
 
-        public override Parameters GetDefaultParameters() {
-            return new Parameters() {
+        public override Text2ImageParameters GetDefaultParameters() {
+            return new Text2ImageParameters() {
                 Height = 128 * VaeScaleFactor,
                 Width = 128 * VaeScaleFactor,
                 // diffusers defaults to 50 steps; a distilled model is made for 4.
@@ -73,13 +73,18 @@ namespace Doji.AI.Diffusers {
 
         protected override void CheckInputs() {
             base.CheckInputs();
+            if (negativePrompt != null) {
+                throw new ArgumentException($"{GetType().Name} does not support a negative prompt yet.");
+            }
+            if (guidanceRescale > 0f) {
+                throw new ArgumentException($"{GetType().Name} does not support `GuidanceRescale`.");
+            }
             if (height % SizeMultiple != 0 || width % SizeMultiple != 0) {
                 throw new ArgumentException($"`height` and `width` have to be divisible by {SizeMultiple} but are {height} and {width}.");
             }
         }
 
-        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            InitGenerate(parameters);
+        protected override async Task<ImagePipelineOutput> RunAsync(bool sync) {
             bool guidance = guidanceScale > 1.0f && !IsDistilled;
 
             string text = prompt is SingleInput single ? single.Text : throw new ArgumentException("Batches of prompts are not supported yet.");
@@ -129,8 +134,7 @@ namespace Doji.AI.Diffusers {
             _ops.ExecuteCommandBufferAndClear();
             Tensor<float> image = await VaeDecoder.ExecuteAsync(unpacked, sync);
             image = _ops.Clip(ImageProcessor.PostProcess(image), 0f, 1f);
-            _ops.ExecuteCommandBufferAndClear();
-            return image;
+            return new ImagePipelineOutput(OwnedCopy(image), CreateMetadata());
         }
 
         /// <summary>

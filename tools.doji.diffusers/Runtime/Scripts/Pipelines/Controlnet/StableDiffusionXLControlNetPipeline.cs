@@ -15,7 +15,7 @@ namespace Doji.AI.Diffusers {
     /// The UNet takes the residuals of the ControlNet, so it loads from weights in diffusers' own format or from a
     /// single Stability AI checkpoint, not from an ONNX or <c>.sentis</c> model.
     /// </remarks>
-    public partial class StableDiffusionXLControlNetPipeline : StableDiffusionXLPipelineBase, IControlnetPipeline {
+    public partial class StableDiffusionXLControlNetPipeline : StableDiffusionXLPipelineBase<StableDiffusionXLControlNetParameters> {
 
         public ControlNetModel Controlnet { get; }
 
@@ -43,8 +43,8 @@ namespace Doji.AI.Diffusers {
             ControlImageProcessor = new VaeImageProcessor(vaeScaleFactor: VaeScaleFactor, doNormalize: false, backend: backend);
         }
 
-        public override Parameters GetDefaultParameters() {
-            return new Parameters() {
+        public override StableDiffusionXLControlNetParameters GetDefaultParameters() {
+            return new StableDiffusionXLControlNetParameters() {
                 NumInferenceSteps = 50,
                 GuidanceScale = 5.0f,
                 NumImagesPerPrompt = 1,
@@ -58,8 +58,14 @@ namespace Doji.AI.Diffusers {
             };
         }
 
+        private float controlGuidanceStart => Parameters.ControlGuidanceStart.Value;
+        private float controlGuidanceEnd => Parameters.ControlGuidanceEnd.Value;
+
         protected override void CheckInputs() {
             base.CheckInputs();
+            if (Parameters.Image == null) {
+                throw new ArgumentException($"Please provide an 'Image' to generate images with a {GetType().Name}.");
+            }
             if (controlGuidanceStart >= controlGuidanceEnd) {
                 throw new ArgumentException($"control guidance start: {controlGuidanceStart} cannot be larger or equal to control guidance end: {controlGuidanceEnd}.");
             }
@@ -71,26 +77,26 @@ namespace Doji.AI.Diffusers {
             }
         }
 
-        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            InitGenerate(parameters);
+        protected override async Task<ImagePipelineOutput> RunAsync(bool sync) {
             ControlImageProcessor._ops.FlushTensors();
-            _guessMode = guessMode || Controlnet.Config.GlobalPoolConditions;
+            _guessMode = Parameters.GuessMode.Value || Controlnet.Config.GlobalPoolConditions;
 
             var embeddings = await EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt, sync: sync);
 
-            _controlImage = PrepareImage(_parameters.Height ?? -1, _parameters.Width ?? -1);
+            _controlImage = PrepareImage(Parameters.Height ?? -1, Parameters.Width ?? -1);
             height = _controlImage.shape[2];
             width = _controlImage.shape[3];
 
             Scheduler.SetTimesteps(numInferenceSteps);
             PrepareLatents();
 
-            originalSize ??= (height, width);
-            targetSize ??= (height, width);
-            Tensor<float> addTimeIds = GetAddTimeIds(originalSize.Value, cropsCoordsTopLeft.Value, targetSize.Value.width, targetSize.Value.height);
+            Parameters.OriginalSize ??= (height, width);
+            Parameters.TargetSize ??= (height, width);
+            var target = Parameters.TargetSize.Value;
+            Tensor<float> addTimeIds = GetAddTimeIds(Parameters.OriginalSize.Value, Parameters.CropsCoordsTopLeft.Value, target.height, target.width);
 
             latents = await DenoiseAsync(Scheduler.Timesteps, embeddings, sync, addTimeIds, addTimeIds);
-            return await DecodeAsync(latents, sync);
+            return new ImagePipelineOutput(OwnedCopy(await DecodeAsync(latents, sync)), CreateMetadata());
         }
 
         /// <summary>
@@ -125,7 +131,7 @@ namespace Doji.AI.Diffusers {
 
             // controlnet_keep: whether this step lies between control_guidance_start and control_guidance_end.
             bool keep = !((float)step / steps < controlGuidanceStart || (float)(step + 1) / steps > controlGuidanceEnd);
-            float condScale = controlnetConditioningScale * (keep ? 1f : 0f);
+            float condScale = Parameters.ControlnetConditioningScale.Value * (keep ? 1f : 0f);
 
             using var timestep = new Tensor<float>(new TensorShape(1), new[] { t });
             _ops.ExecuteCommandBufferAndClear();

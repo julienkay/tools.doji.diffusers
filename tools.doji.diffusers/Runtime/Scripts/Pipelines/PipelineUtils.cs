@@ -10,41 +10,6 @@ using Unity.InferenceEngine;
 namespace Doji.AI.Diffusers {
 
     /// <summary>
-    /// Contains logic related to pipeline loading
-    /// </summary>
-    public static class PipelineUtils {
-
-        /// <summary>
-        /// Turns this pipeline into another pipeline of type <typeparamref name="T"/> reusing its components where applicable.
-        /// </summary>
-        /// <remarks>
-        /// Turning a txt2img pipeline into an img2img pipeline loads the VAE encoder without waiting.
-        /// On Android and the Web, or for models that download at runtime, load the img2img pipeline
-        /// with <c>FromPretrainedAsync</c> instead.
-        /// </remarks>
-        public static T As<T>(this DiffusionPipeline pipe) where T : IDiffusionPipeline {
-            if (pipe is T p) {
-                return p;
-            }
-            if (typeof(T) == typeof(ITxt2ImgPipeline)) {
-                return pipe switch {
-                    StableDiffusionImg2ImgPipeline => (T)(new StableDiffusionPipeline(pipe) as ITxt2ImgPipeline),
-                    StableDiffusionXLImg2ImgPipeline => (T)(new StableDiffusionXLPipeline(pipe) as ITxt2ImgPipeline),
-                    _ => throw new NotSupportedException($"{pipe.GetType().Name} cannot be converted to {typeof(T).Name}.")
-                };
-            } else if (typeof(T) == typeof(IImg2ImgPipeline)) {
-                return pipe switch {
-                    StableDiffusionPipeline => (T)(new StableDiffusionImg2ImgPipeline(pipe) as IImg2ImgPipeline),
-                    StableDiffusionXLPipeline => (T)(new StableDiffusionXLImg2ImgPipeline(pipe) as IImg2ImgPipeline),
-                    _ => throw new NotSupportedException($"{pipe.GetType().Name} cannot be converted to {typeof(T).Name}.")
-                };
-            } else {
-                throw new ArgumentException($"Unknown pipeline interface {typeof(T).Name}");
-            }
-        }
-    }
-
-    /// <summary>
     /// Loading of pretrained pipelines. All model files come from AI Model Hub (<c>tools.doji.model-hub</c>).
     /// In the Editor, a load of files the project lacks opens its load prompt, which adds them to the project
     /// manifest and downloads them.
@@ -94,28 +59,7 @@ namespace Doji.AI.Diffusers {
             return SyncTask.Run(LoadAsync(model, img2img: false, sync: true, backend, null, default));
         }
 
-        /// <summary>
-        /// Loads the img2img variant of a diffusion pipeline. The txt2img pipeline is available
-        /// from it with <c>As&lt;ITxt2ImgPipeline&gt;()</c> without loading anything else.
-        /// </summary>
-        public static Task<DiffusionPipeline> FromPretrainedImg2ImgAsync(
-            string model,
-            BackendType backend = BackendType.GPUCompute,
-            IProgress<DownloadProgress> progress = null,
-            CancellationToken cancellationToken = default)
-        {
-            return LoadAsync(model, img2img: true, sync: false, backend, progress, cancellationToken);
-        }
-
-        /// <summary>
-        /// Loads the img2img variant of a diffusion pipeline without waiting, where
-        /// <see cref="FromPretrained"/> can.
-        /// </summary>
-        public static DiffusionPipeline FromPretrainedImg2Img(string model, BackendType backend = BackendType.GPUCompute) {
-            return SyncTask.Run(LoadAsync(model, img2img: true, sync: true, backend, null, default));
-        }
-
-        private static async Task<DiffusionPipeline> LoadAsync(string model, bool img2img, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
+        internal static async Task<DiffusionPipeline> LoadAsync(string model, bool img2img, bool sync, BackendType backend, IProgress<DownloadProgress> progress, CancellationToken cancellationToken) {
             ModelRepository files = await OpenAsync(model, PipelineFiles.Request(model, img2img), sync, progress, cancellationToken);
             return await LoadAsync(files, img2img, backend);
         }
@@ -220,7 +164,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Create a txt2img pipeline reusing the components of the given pipeline.
         /// </summary>
-        public StableDiffusionPipeline(DiffusionPipeline pipe) : base(pipe) {
+        internal StableDiffusionPipeline(DiffusionPipeline pipe) : base(pipe) {
             if (pipe is not StableDiffusionImg2ImgPipeline) {
                 throw new InvalidOperationException($"Cannot create StableDiffusionPipeline from a {pipe.GetType().Name}.");
             }
@@ -256,7 +200,7 @@ namespace Doji.AI.Diffusers {
         /// Create an img2img pipeline reusing the components of the given pipeline.
         /// Loads the VAE encoder without waiting.
         /// </summary>
-        public StableDiffusionImg2ImgPipeline(DiffusionPipeline pipe) : base(pipe) {
+        internal StableDiffusionImg2ImgPipeline(DiffusionPipeline pipe) : base(pipe) {
             if (pipe is not StableDiffusionPipeline) {
                 throw new InvalidOperationException($"Cannot create StableDiffusionImg2ImgPipeline from a {pipe.GetType().Name}.");
             }
@@ -293,7 +237,7 @@ namespace Doji.AI.Diffusers {
         /// <summary>
         /// Create an SDXL txt2img pipeline reusing the components of the given pipeline.
         /// </summary>
-        public StableDiffusionXLPipeline(DiffusionPipeline pipe) : base(pipe as StableDiffusionXLImg2ImgPipeline
+        internal StableDiffusionXLPipeline(DiffusionPipeline pipe) : base(pipe as StableDiffusionXLImg2ImgPipeline
             ?? throw new InvalidOperationException($"Cannot create StableDiffusionXLPipeline from a {pipe.GetType().Name}.")) { }
     }
 
@@ -411,7 +355,7 @@ namespace Doji.AI.Diffusers {
         /// Create an SDXL img2img pipeline reusing the components of the given pipeline.
         /// Loads the VAE encoder without waiting.
         /// </summary>
-        public StableDiffusionXLImg2ImgPipeline(DiffusionPipeline pipe) : base(pipe as StableDiffusionXLPipeline
+        internal StableDiffusionXLImg2ImgPipeline(DiffusionPipeline pipe) : base(pipe as StableDiffusionXLPipeline
             ?? throw new InvalidOperationException($"Cannot create StableDiffusionXLImg2ImgPipeline from a {pipe.GetType().Name}.")) {
             VaeEncoder = LoadVaeEncoder(pipe);
         }

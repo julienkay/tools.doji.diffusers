@@ -5,9 +5,9 @@ using System.Runtime.CompilerServices;
 [assembly: AssemblyDescription("Run pretrained diffusion models with Unity Sentis")]
 [assembly: AssemblyCompany("Doji Technologies")]
 [assembly: AssemblyProduct("Doji.Diffusers")]
-[assembly: AssemblyCopyright("Copyright © Julien Kipp 2023-2025")]
+[assembly: AssemblyCopyright("Copyright Â© Julien Kipp 2023-2026")]
 
-[assembly: AssemblyVersion("0.3.6.0")]
-[assembly: AssemblyFileVersion("0.3.6.0")]
-[assembly: AssemblyInformationalVersion("0.3.6")]
+[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyFileVersion("0.4.0.0")]
+[assembly: AssemblyInformationalVersion("0.4.0")]
 [assembly: InternalsVisibleTo("Doji.Diffusers.Editor.Tests")]

@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers {
     /// <remarks>
     /// StableDiffusionImg2ImgPipeline of diffusers (pipeline_stable_diffusion_img2img.py).
     /// </remarks>
-    public partial class StableDiffusionImg2ImgPipeline : DiffusionPipeline, IImg2ImgPipeline {
+    public partial class StableDiffusionImg2ImgPipeline : DiffusionPipeline<Image2ImageParameters, ImagePipelineOutput>, IImage2ImagePipeline {
 
         public StableDiffusionImg2ImgPipeline(
             VaeEncoder vaeEncoder,
@@ -21,8 +21,8 @@ namespace Doji.AI.Diffusers {
             Unet unet,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend, vaeEncoder) { }
 
-        public override Parameters GetDefaultParameters() {
-            return new Parameters() {
+        public override Image2ImageParameters GetDefaultParameters() {
+            return new Image2ImageParameters() {
                 Strength = 0.8f,
                 NumInferenceSteps = 50,
                 GuidanceScale = 7.5f,
@@ -32,19 +32,19 @@ namespace Doji.AI.Diffusers {
             };
         }
 
-        protected override async Task<Tensor<float>> GenerateAsync(Parameters parameters, bool sync) {
-            InitGenerate(parameters);
-
+        protected override async Task<ImagePipelineOutput> RunAsync(bool sync) {
             var embeddings = await EncodePromptAsync(prompt, numImagesPerPrompt, doClassifierFreeGuidance, negativePrompt, sync: sync);
 
             image = ImageProcessor.PreProcess(image);
+            height = image.shape[2];
+            width = image.shape[3];
 
             Scheduler.SetTimesteps(numInferenceSteps);
-            (float[] timesteps, _) = GetImg2ImgTimesteps(numInferenceSteps, strength);
+            (float[] timesteps, _) = GetImg2ImgTimesteps(numInferenceSteps, Parameters.Strength.Value);
             latents = await PrepareImg2ImgLatentsAsync(timesteps[0], sync);
 
             latents = await DenoiseAsync(timesteps, embeddings, sync);
-            return await DecodeAsync(latents, sync);
+            return new ImagePipelineOutput(OwnedCopy(await DecodeAsync(latents, sync)), CreateMetadata());
         }
     }
 }

@@ -56,16 +56,16 @@ Models are delivered by [AI Model Hub] (`tools.doji.model-hub`), which is instal
       "Juggernaut-XI-byRunDiffusion.safetensors", config: "RunDiffusion/Juggernaut-XI-v11");
   ```
 - A part without a `.sentis` or `.onnx` file loads from the `.safetensors` weights of diffusers' own format, for example `unet/diffusion_pytorch_model.fp16.safetensors`. The pipeline builds the model in C#; nothing is converted. This works for the Stable Diffusion, SDXL, ControlNet and Marigold parts.
-- SDXL with ControlNet takes a `ControlNetModel` in diffusers' own format and the SDXL weights in diffusers' own format or as one Stability AI checkpoint. The conditioning image is a tensor in [0, 1] of shape (1, 3, height, width):
+- SDXL with ControlNet takes a `ControlNetModel` in diffusers' own format and the SDXL weights in diffusers' own format or as one Stability AI checkpoint. The conditioning image is a texture, or a tensor in [0, 1] of shape (1, 3, height, width):
   ```csharp
   var controlnet = ControlNetModel.FromPretrained("diffusers/controlnet-canny-sdxl-1.0");
   var pipe = StableDiffusionXLControlNetPipeline.FromPretrained("stabilityai/stable-diffusion-xl-base-1.0", controlnet);
-  var image = pipe.Generate(new Parameters { Prompt = "a cat", Image = cannyEdges, ControlnetConditioningScale = 0.5f });
+  using var output = pipe.Generate(new StableDiffusionXLControlNetParameters { Prompt = "a cat", Image = cannyEdges, ControlnetConditioningScale = 0.5f });
   ```
-- Marigold estimates depth from an image in [0, 1] of shape (1, 3, height, width), for example with `prs-eth/marigold-depth-v1-1`. The result is a depth map in [0, 1] of shape (1, 1, height, width):
+- Marigold estimates depth from a texture or a tensor in [0, 1] of shape (1, 3, height, width), for example with `prs-eth/marigold-depth-v1-1`. `Prediction` of the output is a depth map in [0, 1] of shape (1, 1, height, width):
   ```csharp
   var marigold = MarigoldDepthPipeline.FromPretrained("prs-eth/marigold-depth-v1-1");
-  var depth = marigold.Generate(image, ensembleSize: 5);
+  using var depth = marigold.Generate(new MarigoldDepthParameters { Image = image, EnsembleSize = 5 });
   ```
 - A path of a folder on this device loads from that folder, as `from_pretrained(path)` does in diffusers, without a manifest. AI Model Hub does not convert ONNX files of a folder, so the folder needs `.sentis` files.
 - Builds bundle the models, or download them at runtime, as the AI Model Hub project settings say. Batch mode and players do not show the prompt: a missing model fails with the manifest entry to add.
@@ -78,12 +78,21 @@ Review each model's license on Hugging Face before you use it.
 using Doji.AI.Diffusers;
 
 // Works on every platform. Models set to download at runtime are fetched on first use.
-var pipeline = await DiffusionPipeline.FromPretrainedAsync("julienkay/sd-turbo", progress: progress);
-var image = await pipeline.GenerateAsync("a cat", numInferenceSteps: 1, guidanceScale: 0f);
+var pipe = await AutoPipelineForText2Image.FromPretrainedAsync("julienkay/sd-turbo", progress: progress);
+using var output = await pipe.GenerateAsync(new Text2ImageParameters {
+    Prompt = "a cat", NumInferenceSteps = 1, GuidanceScale = 0f,
+});
+Texture2D texture = output.ToTexture();  // you destroy it
+output.SaveAsPng("cat.png");             // with the parameters of the run in the file
 
-// High-level wrapper with txt2img and img2img, rendering to a RenderTexture.
-using var sd = await StableDiffusion.FromPretrainedAsync("julienkay/sd-turbo");
+// img2img with the models of the same pipeline
+using var img2img = AutoPipelineForImage2Image.FromPipe(pipe);
+using var variation = await img2img.GenerateAsync(new Image2ImageParameters {
+    Prompt = "a cat, watercolor", Image = texture, Strength = 0.6f,
+});
 ```
+
+Each pipeline family has its own parameters class, for example `StableDiffusionXLParameters` for the micro-conditioning of SDXL. Null means the default of the pipeline: `GetDefaultParameters()` shows them. The output owns its tensors: dispose it when done. `Metadata` of the output holds the seed and the defaults the run used. `PngMetadata.Read` reads them back from a PNG file.
 
 `FromPretrained` (without `Async`) loads without waiting. It works in the Editor and for bundled or already downloaded models on Windows, macOS, Linux and iOS.
 
@@ -135,14 +144,12 @@ Some things that might be worked on next are:
 ### Dependencies
 - [AI Model Hub] (`tools.doji.model-hub`)
 - [tools.doji.transformers]
-- [tools.doji.pngcs]
 
 [OpenUPM]: https://openupm.com/packages/tools.doji.diffusers
 [Documentation (coming soon)]: https://github.com/julienkay/tools.doji.diffusers
 [Feedback/Questions]: https://discussions.unity.com/t/stable-diffusion-diffusers-transformers-package/332701?u=julienkay
 [diffusers]: https://github.com/huggingface/diffusers
 [tools.doji.transformers]: https://github.com/julienkay/tools.doji.transformers
-[tools.doji.pngcs]: https://github.com/julienkay/tools.doji.pngcs
 [AI Model Hub]: https://docs.doji-tech.com/tools.doji.model-hub
 [julienkay/sd-turbo]: https://huggingface.co/julienkay/sd-turbo
 [julienkay/FLUX.2-klein-4B-sentis-uint8]: https://huggingface.co/julienkay/FLUX.2-klein-4B-sentis-uint8

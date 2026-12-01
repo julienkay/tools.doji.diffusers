@@ -2,7 +2,6 @@ using Doji.AI.ModelHub;
 using NUnit.Framework;
 using System.Collections;
 using System.Threading.Tasks;
-using Unity.InferenceEngine;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -42,23 +41,19 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         /// <summary>
-        /// The usage example of the model card, then the image read back from the GPU.
+        /// The usage example of the model card, as a texture.
         /// </summary>
         private static async Task<Texture2D> GenerateAsync() {
             using var pipeline = await Flux2KleinPipeline.FromPretrainedAsync(Model);
-            using Tensor<float> image = await pipeline.GenerateAsync("A photo of a red fox sitting in a snowy forest, golden hour",
-                width: 512, height: 512, numInferenceSteps: 4, guidanceScale: 1f, seed: 42);
-
-            var target = RenderTexture.GetTemporary(512, 512, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            TextureConverter.RenderToTexture(image, target);
-            var texture = new Texture2D(512, 512, TextureFormat.RGBA32, false);
-            RenderTexture previous = RenderTexture.active;
-            RenderTexture.active = target;
-            texture.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
-            texture.Apply();
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(target);
-            return texture;
+            using var output = await pipeline.GenerateAsync(new Text2ImageParameters {
+                Prompt = "A photo of a red fox sitting in a snowy forest, golden hour",
+                Width = 512,
+                Height = 512,
+                NumInferenceSteps = 4,
+                GuidanceScale = 1f,
+                Seed = 42,
+            });
+            return output.ToTexture();
         }
     }
 }

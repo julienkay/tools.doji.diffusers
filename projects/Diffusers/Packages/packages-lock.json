@@ -98,13 +98,6 @@
       },
       "url": "https://packages.unity.com"
     },
-    "com.unity.sharp-zip-lib": {
-      "version": "1.4.1",
-      "depth": 1,
-      "source": "registry",
-      "dependencies": {},
-      "url": "https://packages.unity.com"
-    },
     "com.unity.test-framework": {
       "version": "1.6.0",
       "depth": 1,
@@ -146,8 +139,7 @@
         "tools.doji.transformers": "0.2.0",
         "tools.doji.formats.gguf": "0.1.0",
         "tools.doji.formats.safetensors": "0.1.0",
-        "tools.doji.sentis-utils": "0.1.1",
-        "tools.doji.pngcs": "0.0.0"
+        "tools.doji.sentis-utils": "0.1.1"
       }
     },
     "tools.doji.downloads": {
@@ -203,14 +195,6 @@
       "dependencies": {
         "tools.doji.formats.onnx": "1.0.0",
         "com.unity.ai.inference": "2.6.1"
-      }
-    },
-    "tools.doji.pngcs": {
-      "version": "file:../../../../tools.doji.pngcs/tools.doji.pngcs",
-      "depth": 0,
-      "source": "local",
-      "dependencies": {
-        "com.unity.sharp-zip-lib": "1.4.1"
       }
     },
     "tools.doji.sentis-utils": {
