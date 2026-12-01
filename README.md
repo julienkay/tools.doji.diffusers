@@ -138,7 +138,7 @@ Some things that might be worked on next are:
   - [x] marigold depth
   - [x] ControlNet (SDXL)
 - [x] async pipeline methods (sliced inference)
-- [ ] support multiple images per prompt
+- [x] support multiple images per prompt
 - [ ] write some documentation
 
 ### Dependencies

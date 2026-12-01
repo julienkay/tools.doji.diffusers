@@ -44,15 +44,19 @@ namespace Doji.AI.Diffusers {
 
         /* Accessors of the parameters of the current run, named like the arguments of diffusers. */
 
-        private Text2ImageParameters TextParameters => _parameters as Text2ImageParameters
+        private protected Text2ImageParameters TextParameters => _parameters as Text2ImageParameters
             ?? throw new InvalidOperationException($"{GetType().Name} has no text-to-image parameters.");
 
-        protected Input prompt { get => TextParameters.Prompt; set => TextParameters.Prompt = value; }
+        /// <summary>The prompt of the current run as the tokenizers take it.</summary>
+        protected Input prompt => _prompt ??= TextParameters.Prompt.ToInput();
+        private Input _prompt;
         protected int height { get => TextParameters.Height.Value; set => TextParameters.Height = value; }
         protected int width { get => TextParameters.Width.Value; set => TextParameters.Width = value; }
         protected int numInferenceSteps { get => _parameters.NumInferenceSteps.Value; set => _parameters.NumInferenceSteps = value; }
         protected float guidanceScale { get => TextParameters.GuidanceScale.Value; set => TextParameters.GuidanceScale = value; }
-        protected Input negativePrompt { get => TextParameters.NegativePrompt; set => TextParameters.NegativePrompt = value; }
+        /// <summary>The negative prompt of the current run as the tokenizers take it, or null.</summary>
+        protected Input negativePrompt => _negativePrompt ??= TextParameters.NegativePrompt.ToInput();
+        private Input _negativePrompt;
         protected int numImagesPerPrompt => TextParameters.NumImagesPerPrompt ?? 1;
         protected float eta => TextParameters.Eta ?? 0f;
         protected int? seed { get => _parameters.Seed; set => _parameters.Seed = value; }
@@ -132,11 +136,13 @@ namespace Doji.AI.Diffusers {
             ImageProcessor._ops.FlushTensors();
             _parameters = parameters;
             _parameters.FillFrom(defaults);
+            _prompt = null;
+            _negativePrompt = null;
             latents = _parameters.Latents;
             CheckInputs();
             InitSeed();
             // A pipeline without a prompt, such as Marigold, has a batch of one.
-            batchSize = _parameters is Text2ImageParameters t ? GetBatchSize(t.Prompt) : 1;
+            batchSize = _parameters is Text2ImageParameters t ? t.Prompt.Count : 1;
             image = (_parameters as IImageParameters)?.Image?.ToTensor(_ops);
         }
 
@@ -150,14 +156,15 @@ namespace Doji.AI.Diffusers {
             if (_parameters is not Text2ImageParameters text) {
                 return;
             }
-            if (text.Prompt == null) {
+            if (text.Prompt.IsEmpty) {
                 throw new ArgumentException("Please provide a 'Prompt' to generate images.");
             }
-            if (text.Prompt is BatchInput prompts && prompts.Sequence.Count > 1) {
-                throw new ArgumentException($"Batches of prompts are not supported yet. `prompt` has {prompts.Sequence.Count} prompts.");
+            if (numImagesPerPrompt < 1) {
+                throw new ArgumentException($"`NumImagesPerPrompt` must be at least 1 but is {numImagesPerPrompt}.");
             }
-            if (numImagesPerPrompt > 1) {
-                throw new ArgumentException($"More than one image per prompt not supported yet. `numImagesPerPrompt` was {numImagesPerPrompt}.");
+            if (text.NegativePrompt.Count > 1 && text.NegativePrompt.Count != text.Prompt.Count) {
+                throw new ArgumentException($"`NegativePrompt` has {text.NegativePrompt.Count} prompts, but `Prompt` has {text.Prompt.Count}. " +
+                    "Pass one negative prompt, or one for each prompt.");
             }
             if (_parameters is Image2ImageParameters img2img) {
                 if (text.Width != null || text.Height != null) {
@@ -182,6 +189,10 @@ namespace Doji.AI.Diffusers {
             parameters.FillFrom(_parameters);
             parameters.Latents = null;
             parameters.Callback = null;
+            if (parameters is Text2ImageParameters text) {
+                text.Prompt = text.Prompt.Snapshot();
+                text.NegativePrompt = text.NegativePrompt.Snapshot();
+            }
             return new Metadata() {
                 Model = ModelId,
                 Pipeline = GetType().Name,
@@ -301,7 +312,7 @@ namespace Doji.AI.Diffusers {
                 latentModelInput = Scheduler.ScaleModelInput(latentModelInput, t);
 
                 // predict the noise residual
-                using Tensor timestep = Unet.CreateTimestep(new TensorShape(batchSize), t);
+                using Tensor timestep = Unet.CreateTimestep(new TensorShape(1), t);
                 _ops.ExecuteCommandBufferAndClear();
                 var (downResiduals, midResidual) = await ControlNetResidualsAsync(i, timesteps.Length, t, latentModelInput, promptEmbeds, addTextEmbeds, addTimeIds, sync);
                 _ops.ExecuteCommandBufferAndClear();
@@ -387,6 +398,23 @@ namespace Doji.AI.Diffusers {
         }
 
         /// <summary>
+        /// Each item of the batch <paramref name="repeats"/> times in a row, [a, a, b, b], as diffusers
+        /// duplicates the embeddings of each prompt (<c>repeat_interleave</c> on dim 0).
+        /// </summary>
+        private protected Tensor<float> RepeatPerPrompt(Tensor<float> tensor, int repeats) {
+            if (repeats == 1) {
+                return tensor;
+            }
+            // (B, ...) to (B, 1, rest), tile axis 1, back to (B * repeats, ...)
+            TensorShape shape = tensor.shape;
+            int batch = shape[0];
+            Tensor<float> items = _ops.Reshape(tensor, new TensorShape(batch, 1, shape.length / batch));
+            TensorShape repeated = shape;
+            repeated[0] = batch * repeats;
+            return _ops.Reshape(_ops.Repeat(items, repeats, axis: 1), repeated);
+        }
+
+        /// <summary>
         /// Copies an output of the last run of <paramref name="textEncoder"/> into a tensor that
         /// <see cref="_ops"/> owns, so the next run of the encoder cannot overwrite or free it.
         /// </summary>
@@ -444,9 +472,9 @@ namespace Doji.AI.Diffusers {
             }
 
             // duplicate text embeddings for each generation per prompt
-            promptEmbeds = _ops.Repeat(promptEmbeds, numImagesPerPrompt, axis: 0);
+            promptEmbeds = RepeatPerPrompt(promptEmbeds, numImagesPerPrompt);
             if (doClassifierFreeGuidance) {
-                negativePromptEmbeds = _ops.Repeat(negativePromptEmbeds, numImagesPerPrompt, axis: 0);
+                negativePromptEmbeds = RepeatPerPrompt(negativePromptEmbeds, numImagesPerPrompt);
             }
 
             _ops.ExecuteCommandBufferAndClear();

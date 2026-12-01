@@ -1,4 +1,3 @@
-using Doji.AI.Transformers;
 using Newtonsoft.Json;
 using Unity.InferenceEngine;
 
@@ -36,12 +35,14 @@ namespace Doji.AI.Diffusers {
 
         /// <summary>
         /// Noise to start from, sampled from a Gaussian distribution, instead of noise from <see cref="Seed"/>.
+        /// It has one item per image: the number of prompts times the images per prompt.
         /// </summary>
         [JsonIgnore]
         public Tensor<float> Latents { get; set; }
 
         /// <summary>
         /// A function that the pipeline calls after each denoising step.
+        /// The FLUX pipelines denoise the images of a batch one after the other and call it for each image.
         /// </summary>
         [JsonIgnore]
         public PipelineCallback Callback { get; set; }
@@ -64,17 +65,19 @@ namespace Doji.AI.Diffusers {
     public class Text2ImageParameters : PipelineParameters {
 
         /// <summary>
-        /// The prompt or prompts that guide the image generation. A <c>string</c> converts to it.
+        /// The prompt that guides the image generation: a <c>string</c>, or a batch of prompts as a
+        /// <c>List&lt;string&gt;</c> or <c>string[]</c>. A batch gives <see cref="NumImagesPerPrompt"/> images per
+        /// prompt, in the order of the prompts.
         /// </summary>
-        [JsonProperty("prompt"), JsonConverter(typeof(PromptConverter))]
-        public Input Prompt { get; set; }
+        [JsonProperty("prompt", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public PromptInput Prompt { get; set; }
 
         /// <summary>
-        /// The prompt or prompts that guide what not to include in the image. Ignored without guidance
-        /// (<see cref="GuidanceScale"/> 1 or less).
+        /// What not to include in the image: one prompt for all images, or one per prompt of <see cref="Prompt"/>.
+        /// Ignored without guidance (<see cref="GuidanceScale"/> 1 or less).
         /// </summary>
-        [JsonProperty("negative_prompt"), JsonConverter(typeof(PromptConverter))]
-        public Input NegativePrompt { get; set; }
+        [JsonProperty("negative_prompt", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public PromptInput NegativePrompt { get; set; }
 
         /// <summary>
         /// The height in pixels of the image.
@@ -98,7 +101,7 @@ namespace Doji.AI.Diffusers {
         public float? GuidanceScale { get; set; }
 
         /// <summary>
-        /// The number of images per prompt. Only 1 is supported.
+        /// The number of images per prompt. The images of one prompt follow each other in the output.
         /// </summary>
         [JsonProperty("num_images_per_prompt")]
         public int? NumImagesPerPrompt { get; set; }
@@ -121,48 +124,14 @@ namespace Doji.AI.Diffusers {
         internal override void FillFrom(PipelineParameters source) {
             base.FillFrom(source);
             if (source is Text2ImageParameters s) {
-                Prompt ??= s.Prompt;
-                NegativePrompt ??= s.NegativePrompt;
+                if (Prompt.IsEmpty) Prompt = s.Prompt;
+                if (NegativePrompt.IsEmpty) NegativePrompt = s.NegativePrompt;
                 Height ??= s.Height;
                 Width ??= s.Width;
                 GuidanceScale ??= s.GuidanceScale;
                 NumImagesPerPrompt ??= s.NumImagesPerPrompt;
                 Eta ??= s.Eta;
                 GuidanceRescale ??= s.GuidanceRescale;
-            }
-        }
-    }
-
-    /// <summary>
-    /// A prompt in JSON as diffusers has it: a string, or an array of strings for a batch. Also reads the
-    /// <c>{"Type", "Value"}</c> objects of <see cref="InputConverter"/>.
-    /// </summary>
-    internal sealed class PromptConverter : JsonConverter<Input> {
-
-        public override void WriteJson(JsonWriter writer, Input value, JsonSerializer serializer) {
-            switch (value) {
-                case SingleInput single:
-                    writer.WriteValue(single.Text);
-                    break;
-                case BatchInput batch:
-                    serializer.Serialize(writer, batch.Sequence);
-                    break;
-                default:
-                    new InputConverter().WriteJson(writer, value, serializer);
-                    break;
-            }
-        }
-
-        public override Input ReadJson(JsonReader reader, System.Type objectType, Input existingValue, bool hasExistingValue, JsonSerializer serializer) {
-            switch (reader.TokenType) {
-                case JsonToken.Null:
-                    return null;
-                case JsonToken.String:
-                    return new SingleInput((string)reader.Value);
-                case JsonToken.StartArray:
-                    return new BatchInput(serializer.Deserialize<System.Collections.Generic.List<string>>(reader));
-                default:
-                    return (Input)new InputConverter().ReadJson(reader, objectType, existingValue, serializer);
             }
         }
     }

@@ -89,49 +89,58 @@ namespace Doji.AI.Diffusers {
         }
 
         protected override async Task<ImagePipelineOutput> RunAsync(bool sync) {
-            string text = prompt is SingleInput single ? single.Text : throw new ArgumentException("Batches of prompts are not supported yet.");
-            Tensor<float> promptEmbeds = await EncodePromptAsync(text, sync);
-            Tensor<float> txtIds = TextIds(promptEmbeds.shape[1]);
-
             int channels = Transformer.Config.InChannels;
             int latentHeight = height / SizeMultiple;
             int latentWidth = width / SizeMultiple;
-            var shape = new TensorShape(1, channels, latentHeight, latentWidth);
+            int numImages = batchSize * numImagesPerPrompt;
+            var shape = new TensorShape(numImages, channels, latentHeight, latentWidth);
             if (latents == null) {
                 latents = _ops.RandomNormal(shape, 0, 1, seed.Value);
             } else if (latents.shape != shape) {
                 throw new ArgumentException($"Unexpected latents shape, got {latents.shape}, expected {shape}");
             }
-            // To tokens: (1, h * w, channels).
-            Tensor<float> packed = _ops.Transpose(_ops.Reshape(latents, new TensorShape(1, channels, latentHeight * latentWidth)), new[] { 0, 2, 1 });
             Tensor<float> imgIds = ImageIds(latentHeight, latentWidth);
+            float[] sigmas = ArrayUtils.Linspace(1.0f, 1.0f / numInferenceSteps, numInferenceSteps);
 
-            FlowMatchScheduler.SetTimesteps(ArrayUtils.Linspace(1.0f, 1.0f / numInferenceSteps, numInferenceSteps), null);
-            float[] timesteps = Scheduler.Timesteps;
-            for (int i = 0; i < timesteps.Length; i++) {
-                float t = timesteps[i];
-                // A flow map takes the timestep that the step jumps to: the next one, 0 after the last.
-                float next = i + 1 < timesteps.Length ? timesteps[i + 1] : 0f;
-                Tensor<float> timestep = _ops.NewTensor(new TensorShape(1), new[] { t / 1000f });
-                Tensor<float> target = _ops.NewTensor(new TensorShape(1), new[] { next / 1000f });
-
-                _ops.ExecuteCommandBufferAndClear();
-                Tensor<float> noisePred = await Transformer.ExecuteAsync(packed, promptEmbeds, timestep, target, imgIds, txtIds, sync);
-                packed = Scheduler.Step(new Scheduler.StepArgs(noisePred, t, packed)).PrevSample;
-
-                if (callback != null) {
-                    _ops.ExecuteCommandBufferAndClear();
-                    callback.Invoke(i, t, packed);
+            // One image at a time, so a batch needs no more GPU memory than one image.
+            var images = new List<Tensor<float>>(numImages);
+            Tensor<float> promptEmbeds = null;
+            Tensor<float> txtIds = null;
+            for (int n = 0; n < numImages; n++) {
+                if (n % numImagesPerPrompt == 0) {
+                    promptEmbeds = await EncodePromptAsync(TextParameters.Prompt[n / numImagesPerPrompt], sync);
+                    txtIds = TextIds(promptEmbeds.shape[1]);
                 }
+                // To tokens: (1, h * w, channels).
+                Tensor<float> image1 = _ops.Split(latents, axis: 0, n, n + 1);
+                Tensor<float> packed = _ops.Transpose(_ops.Reshape(image1, new TensorShape(1, channels, latentHeight * latentWidth)), new[] { 0, 2, 1 });
+                FlowMatchScheduler.SetTimesteps(sigmas, null);
+                float[] timesteps = Scheduler.Timesteps;
+                for (int i = 0; i < timesteps.Length; i++) {
+                    float t = timesteps[i];
+                    // A flow map takes the timestep that the step jumps to: the next one, 0 after the last.
+                    float next = i + 1 < timesteps.Length ? timesteps[i + 1] : 0f;
+                    Tensor<float> timestep = _ops.NewTensor(new TensorShape(1), new[] { t / 1000f });
+                    Tensor<float> target = _ops.NewTensor(new TensorShape(1), new[] { next / 1000f });
+
+                    _ops.ExecuteCommandBufferAndClear();
+                    Tensor<float> noisePred = await Transformer.ExecuteAsync(packed, promptEmbeds, timestep, target, imgIds, txtIds, sync);
+                    packed = Scheduler.Step(new Scheduler.StepArgs(noisePred, t, packed)).PrevSample;
+
+                    if (callback != null) {
+                        _ops.ExecuteCommandBufferAndClear();
+                        callback.Invoke(i, t, packed);
+                    }
+                }
+
+                Tensor<float> unpacked = _ops.Reshape(_ops.Transpose(packed, new[] { 0, 2, 1 }), image1.shape);
+                _ops.ExecuteCommandBufferAndClear();
+                Tensor<float> image = await VaeDecoder.ExecuteAsync(unpacked, sync);
+                images.Add(_ops.Clip(ImageProcessor.PostProcess(image), 0f, 1f));
             }
-
-            Tensor<float> unpacked = _ops.Reshape(_ops.Transpose(packed, new[] { 0, 2, 1 }), shape);
-            _ops.ExecuteCommandBufferAndClear();
-            Tensor<float> image = await VaeDecoder.ExecuteAsync(unpacked, sync);
-            image = _ops.Clip(ImageProcessor.PostProcess(image), 0f, 1f);
-            return new ImagePipelineOutput(OwnedCopy(image), CreateMetadata());
+            Tensor<float> output = images.Count == 1 ? images[0] : _ops.Concatenate(images, axis: 0);
+            return new ImagePipelineOutput(OwnedCopy(output), CreateMetadata());
         }
-
         /// <summary>
         /// The token ids, attention mask and positions of a prompt, as diffusers'
         /// <c>Flux3TextEncoderStep._get_qwen3_vl_prompt_embeds</c> makes them: the prompt in Qwen3-VL's chat template,

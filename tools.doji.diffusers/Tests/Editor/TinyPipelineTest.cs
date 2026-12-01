@@ -126,6 +126,39 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         }
 
         /// <summary>
+        /// Two prompts with two images each, all from the same latents: the images come in the order
+        /// [prompt 0, prompt 0, prompt 1, prompt 1], and each is the image of a run with that prompt alone.
+        /// </summary>
+        [Test]
+        public void Generate_ABatchGivesTheImagesOfEachPrompt() {
+            const string cat = "a cat";
+            float[] catImage;
+            using (Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape))
+            using (var single = _pipeline.Generate(new Text2ImageParameters() {
+                Prompt = cat, Width = Size, Height = Size, NumInferenceSteps = Steps, GuidanceScale = GuidanceScale, Latents = latents,
+            })) {
+                catImage = single.Images.DownloadToArray();
+            }
+
+            using Tensor<float> batchLatents = TestUtils.LoadBatchFromFile($"{Prefix}_latents", LatentsShape, 4);
+            using var output = _pipeline.Generate(new Text2ImageParameters() {
+                Prompt = new[] { TinyModels.Prompt, cat },
+                NumImagesPerPrompt = 2,
+                Width = Size,
+                Height = Size,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                Latents = batchLatents,
+            });
+            Assert.That(output.Images.shape[0], Is.EqualTo(4));
+            float[] images = output.Images.DownloadToArray();
+            TestUtils.AssertClose(_image, TestUtils.Item(images, 0, 4), 1e-4f, "image 0");
+            TestUtils.AssertClose(_image, TestUtils.Item(images, 1, 4), 1e-4f, "image 1");
+            TestUtils.AssertClose(catImage, TestUtils.Item(images, 2, 4), 1e-4f, "image 2");
+            TestUtils.AssertClose(catImage, TestUtils.Item(images, 3, 4), 1e-4f, "image 3");
+        }
+
+        /// <summary>
         /// <c>rescale_noise_cfg</c> of diffusers, with the <c>guidance_rescale</c> of the reference run.
         /// </summary>
         [Test]
@@ -191,6 +224,13 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         [Test]
         public void Generate_RejectsANullPrompt() {
             Assert.Throws<ArgumentException>(() => _pipeline.Generate(new Text2ImageParameters()));
+        }
+
+        [Test]
+        public void Generate_RejectsANegativePromptForEachOfAnotherNumberOfPrompts() {
+            Assert.Throws<ArgumentException>(() => _pipeline.Generate(new Text2ImageParameters {
+                Prompt = new[] { "a", "b", "c" }, NegativePrompt = new[] { "x", "y" }, Width = Size, Height = Size, NumInferenceSteps = 1,
+            }));
         }
 
         [Test]

@@ -12,7 +12,11 @@ Unity types now sit at the edges of the one API:
 
 - Images go in as `PipelineImageInput`, which a `Texture` or a `Tensor<float>` converts to implicitly. This is diffusers' `PipelineImageInput`, which takes PIL images, NumPy arrays or tensors.
 - Results come out as an output object (`ImagePipelineOutput`, `MarigoldDepthOutput`) that converts to a `Texture2D` or a PNG file.
-- Prompts are strings (`Input` converts from `string`), and callbacks are C# delegates.
+- Prompts are `PromptInput`, a struct that a `string`, a `List<string>` or a `string[]` converts to implicitly, like diffusers' `str` or `List[str]`. The tokenizer type `Input` of `tools.doji.transformers` stays internal, so a project needs no reference to that assembly. A single prompt allocates nothing. A batch keeps a reference to the list instead of a copy, so a program can fill one list again for each run without garbage. The metadata takes a copy. Callbacks are C# delegates.
+
+## Batches
+
+A batch of prompts gives `NumImagesPerPrompt` images per prompt, in diffusers' order: the images of prompt 0, then those of prompt 1. `Latents` has one item per image. The Stable Diffusion pipelines run the whole batch in each model run. The FLUX pipelines run one image after the other, so a batch needs no more GPU memory than one image. They draw the noise of all images from one seed, as diffusers does, and call `Callback` for each step of each image.
 
 ## Calls
 

@@ -55,10 +55,24 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             TestUtils.AssertClose(encoded.NegativePromptEmbeds.DownloadToArray(), embeddings.NegativePromptEmbeds.DownloadToArray(), 1e-5f, "negative prompt embeddings");
         }
 
+        /// <summary>
+        /// Two prompts with two images each: the embeddings of each prompt follow each other, as diffusers
+        /// orders them.
+        /// </summary>
         [Test]
-        public void Generate_RejectsABatchOfPrompts() {
-            BatchInput prompts = new BatchInput(new List<string>() { TinyModels.Prompt, "a cat" });
-            Assert.Throws<System.ArgumentException>(() => _pipeline.Generate(new StableDiffusionXLParameters() { Prompt = prompts, NumInferenceSteps = 1, Width = 64, Height = 64 }));
+        public void EncodePrompt_RepeatsTheEmbeddingsOfEachPromptInARow() {
+            var embeddings = _pipeline.EncodePrompt(new BatchInput(new List<string>() { TinyModels.Prompt, "a cat" }), 2, true);
+            float[] expected = TestUtils.LoadFromFile("tiny_sdxl_prompt_embeds");
+            float[] expectedPooled = TestUtils.LoadFromFile("tiny_sdxl_pooled_prompt_embeds");
+            float[] embeds = embeddings.PromptEmbeds.DownloadToArray();
+            float[] pooled = embeddings.PooledPromptEmbeds.DownloadToArray();
+            Assert.That(embeddings.PromptEmbeds.shape[0], Is.EqualTo(4));
+            Assert.That(embeddings.NegativePromptEmbeds.shape[0], Is.EqualTo(4));
+            for (int i = 0; i < 2; i++) {
+                TestUtils.AssertClose(expected, TestUtils.Item(embeds, i, 4), 1e-4f, $"prompt embeddings {i}");
+                TestUtils.AssertClose(expectedPooled, TestUtils.Item(pooled, i, 4), 1e-4f, $"pooled prompt embeddings {i}");
+            }
+            TestUtils.AssertClose(TestUtils.Item(embeds, 2, 4), TestUtils.Item(embeds, 3, 4), 1e-6f, "prompt embeddings 2 and 3");
         }
     }
 }

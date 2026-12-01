@@ -53,7 +53,22 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             string json = "{\"pipeline\":\"StableDiffusionPipeline\",\"parameters\":{\"prompt\":{\"Type\":\"SingleInput\",\"Value\":\"p\"},\"negative_prompt\":[\"a\",\"b\"]}}";
             var parameters = (Text2ImageParameters)Metadata.Deserialize(json).Parameters;
             Assert.That(parameters.Prompt.ToString(), Is.EqualTo("p"));
-            Assert.That(parameters.NegativePrompt, Is.TypeOf<Doji.AI.Transformers.BatchInput>());
+            Assert.That(parameters.NegativePrompt, Is.EqualTo((PromptInput)new[] { "a", "b" }));
+        }
+
+        [Test]
+        public void Metadata_WritesABatchOfPromptsAsAnArray() {
+            var metadata = new Metadata() {
+                Pipeline = nameof(StableDiffusionPipeline),
+                Parameters = new Text2ImageParameters { Prompt = new[] { "a", "b" } },
+            };
+            string serialized = metadata.Serialize();
+            Assert.That(serialized, Does.Contain("\"prompt\":[\"a\",\"b\"]"));
+            Assert.That(serialized, Does.Not.Contain("negative_prompt"));
+            var parameters = (Text2ImageParameters)Metadata.Deserialize(serialized).Parameters;
+            Assert.That(parameters.Prompt.Count, Is.EqualTo(2));
+            Assert.That(parameters.Prompt[1], Is.EqualTo("b"));
+            Assert.That(parameters.NegativePrompt.IsEmpty, Is.True);
         }
 
         [Test]

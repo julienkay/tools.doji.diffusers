@@ -105,11 +105,11 @@ namespace Doji.AI.Diffusers {
             }
 
             // duplicate text embeddings for each generation per prompt
-            promptEmbeds = _ops.Repeat(promptEmbeds, numImagesPerPrompt, axis: 0);
-            pooledPromptEmbeds = _ops.Repeat(pooledPromptEmbeds, numImagesPerPrompt, axis: 0);
+            promptEmbeds = RepeatPerPrompt(promptEmbeds, numImagesPerPrompt);
+            pooledPromptEmbeds = RepeatPerPrompt(pooledPromptEmbeds, numImagesPerPrompt);
             if (doClassifierFreeGuidance) {
-                negativePromptEmbeds = _ops.Repeat(negativePromptEmbeds, numImagesPerPrompt, axis: 0);
-                negativePooledPromptEmbeds = _ops.Repeat(negativePooledPromptEmbeds, numImagesPerPrompt, axis: 0);
+                negativePromptEmbeds = RepeatPerPrompt(negativePromptEmbeds, numImagesPerPrompt);
+                negativePooledPromptEmbeds = RepeatPerPrompt(negativePooledPromptEmbeds, numImagesPerPrompt);
             }
 
             _ops.ExecuteCommandBufferAndClear();

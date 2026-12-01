@@ -225,6 +225,39 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             TestUtils.AssertClose(_image, output.Images.DownloadToArray(), 1e-4f, "image with flash attention");
         }
 
+        /// <summary>
+        /// Two prompts with two images each, all from the same latents: the images come in the order
+        /// [prompt 0, prompt 0, prompt 1, prompt 1], and each is the image of a run with that prompt alone.
+        /// </summary>
+        [Test]
+        public void Generate_ABatchGivesTheImagesOfEachPrompt() {
+            const string cat = "a cat";
+            float[] catImage;
+            using (Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape))
+            using (var single = _pipeline.Generate(new Text2ImageParameters() {
+                Prompt = cat, Width = Size, Height = Size, NumInferenceSteps = Steps, GuidanceScale = GuidanceScale, Latents = latents,
+            })) {
+                catImage = single.Images.DownloadToArray();
+            }
+
+            using Tensor<float> batchLatents = TestUtils.LoadBatchFromFile($"{Prefix}_latents", LatentsShape, 4);
+            using var output = _pipeline.Generate(new Text2ImageParameters() {
+                Prompt = new List<string> { TinyModels.Prompt, cat },
+                NumImagesPerPrompt = 2,
+                Width = Size,
+                Height = Size,
+                NumInferenceSteps = Steps,
+                GuidanceScale = GuidanceScale,
+                Latents = batchLatents,
+            });
+            Assert.That(output.Images.shape[0], Is.EqualTo(4));
+            float[] images = output.Images.DownloadToArray();
+            TestUtils.AssertClose(_image, TestUtils.Item(images, 0, 4), 1e-4f, "image 0");
+            TestUtils.AssertClose(_image, TestUtils.Item(images, 1, 4), 1e-4f, "image 1");
+            TestUtils.AssertClose(catImage, TestUtils.Item(images, 2, 4), 1e-4f, "image 2");
+            TestUtils.AssertClose(catImage, TestUtils.Item(images, 3, 4), 1e-4f, "image 3");
+        }
+
         [Test]
         public void VaeTiling_GivesAnImageOfTheSameShape() {
             using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);

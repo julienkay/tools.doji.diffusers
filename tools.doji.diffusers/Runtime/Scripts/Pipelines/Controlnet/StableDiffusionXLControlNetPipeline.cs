@@ -107,7 +107,7 @@ namespace Doji.AI.Diffusers {
             Tensor<float> controlImage = ControlImageProcessor.PreProcess(image, height, width);
             int repeatBy = controlImage.shape[0] == 1 ? batchSize * numImagesPerPrompt : numImagesPerPrompt;
             if (repeatBy > 1) {
-                controlImage = _ops.RepeatInterleave(controlImage, repeatBy, dim: 0);
+                controlImage = RepeatPerPrompt(controlImage, repeatBy);
             }
             if (doClassifierFreeGuidance && !_guessMode) {
                 controlImage = _ops.Concatenate(controlImage, controlImage, axis: 0);

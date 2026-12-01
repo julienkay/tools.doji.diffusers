@@ -60,5 +60,27 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             float[] data = LoadFromFile(fileName);
             return new Tensor<float>(shape, data);
         }
+
+        /// <summary>
+        /// A batch of <paramref name="count"/> copies of the item in <paramref name="fileName"/>, which has batch size 1.
+        /// </summary>
+        public static Tensor<float> LoadBatchFromFile(string fileName, TensorShape itemShape, int count) {
+            float[] item = LoadFromFile(fileName);
+            float[] data = new float[item.Length * count];
+            for (int i = 0; i < count; i++) {
+                System.Array.Copy(item, 0, data, i * item.Length, item.Length);
+            }
+            TensorShape shape = itemShape;
+            shape[0] = count;
+            return new Tensor<float>(shape, data);
+        }
+
+        /// <summary>
+        /// Item <paramref name="index"/> of a batch of <paramref name="count"/> items.
+        /// </summary>
+        public static float[] Item(float[] batch, int index, int count) {
+            int length = batch.Length / count;
+            return batch[(index * length)..((index + 1) * length)];
+        }
     }
 }
