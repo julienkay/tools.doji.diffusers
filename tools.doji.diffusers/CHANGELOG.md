@@ -5,19 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [0.4.0] - Unreleased
+## [Unreleased]
+
+## [0.4.0] - 2026-12-02
 
 ### Added
 
 - `GuidanceRescale` works in all pipelines (`rescale_noise_cfg` of diffusers). Before, the parameter had no effect.
 - `GenerateAsync` for all pipelines, including the SDXL img2img pipeline.
 - Pipelines load repositories of `.sentis` files, such as `julienkay/FLUX.2-klein-4B-sentis-uint8`, as they are: each part is `{part}/model.sentis` or `{part}/model.onnx`, and the `.sentis` file wins when the project has both. A part with neither fails with a message that names both files.
-- `FromPretrained` reads each weight from its file straight to the GPU, so the weights are not in RAM. FLUX.2 [klein] 4B loads in about 6 s instead of 20 s, and its pipeline uses about 1 GB of RAM instead of 5–10 GB.
-- `DiffusionPipeline.EnableModelCpuOffload`, which keeps one model on the GPU at a time, like diffusers' `enable_model_cpu_offload`. FLUX.2 [klein] 4B then needs about 5 GB of GPU memory instead of 12 GB. The models reload from their files, which takes about 5 s per image when the files are in the system's file cache. `EnableModelCpuOffload(keepInRam: true)` keeps the weights in RAM instead, for slow disks.
-- `DiffusionPipeline.EnableSequentialCpuOffload`, like diffusers' `enable_sequential_cpu_offload`: each model streams its weights to the GPU layer by layer while it runs. The denoising steps of FLUX.2 [klein] 4B then need about 2 GB of GPU memory, and an image takes about 18 s instead of 14 s on an RTX 3060. The decoding of the latents needs the most GPU memory.
-- `DiffusionPipeline.EnableAttentionSlicing`, like diffusers' `enable_attention_slicing`: each attention computes its scores for a few queries at a time, with the same image. With VAE tiling and sequential offload, a 1024×1024 FLUX.2 [klein] image needs about 4 GB of GPU memory instead of 8 GB, at the same speed.
-- `DiffusionPipeline.EnableFlashAttention`, like diffusers' memory-efficient attention: each attention runs a flash attention kernel that never holds its scores in memory, with the same image. A 1024×1024 FLUX.2 [klein] image is about 6% faster than with attention slicing on an RTX 3060, and needs a little less GPU memory.
-- `VaeDecoder.UseTiling` and `TileSize`, like diffusers' `enable_tiling`: large latents are decoded in overlapping tiles that are blended. With 512 px tiles, decoding a 1024×1024 FLUX.2 [klein] image needs about 7.4 GB of GPU memory instead of 9.9 GB.
+- `FromPretrained` reads each weight from its file straight to the GPU, so the weights are not in RAM. Pipelines load faster and use less RAM.
+- `DiffusionPipeline.EnableModelCpuOffload`, which keeps one model on the GPU at a time, like diffusers' `enable_model_cpu_offload`. The pipeline then needs only the GPU memory of its largest model. The models reload from their files for each image. `EnableModelCpuOffload(keepInRam: true)` keeps the weights in RAM instead, for slow disks.
+- `DiffusionPipeline.EnableSequentialCpuOffload`, like diffusers' `enable_sequential_cpu_offload`: each model streams its weights to the GPU layer by layer while it runs. The denoising steps then need little GPU memory, and an image takes longer. The decoding of the latents needs the most GPU memory.
+- `DiffusionPipeline.EnableAttentionSlicing`, like diffusers' `enable_attention_slicing`: each attention computes its scores for a few queries at a time, with the same image. Together with VAE tiling and sequential offload, large images need less GPU memory.
+- `DiffusionPipeline.EnableFlashAttention`, like diffusers' memory-efficient attention: each attention runs a flash attention kernel that never holds its scores in memory, with the same image. It is faster than attention slicing and needs a little less GPU memory.
+- `VaeDecoder.UseTiling` and `TileSize`, like diffusers' `enable_tiling`: large latents are decoded in overlapping tiles that are blended. Decoding large images then needs less GPU memory.
 - A model sends its weights to the GPU when it first runs, not when it is created, so offload enabled after `FromPretrained` lowers the GPU memory from the start.
 - The model runners (`TextEncoder`, `Unet`, `VaeDecoder`, `Flux2Transformer`) take a `ModelFile` of `tools.doji.sentis-utils`. The runner disposes the file.
 - `Flux2Transformer.FromSingleFile` loads the FLUX.2 [klein] transformer from a GGUF file with the tensor names of Black Forest Labs, for example `flux-2-klein-4b-Q8_0.gguf` of `unsloth/FLUX.2-klein-4B-GGUF`, as diffusers' `from_single_file` with a `GGUFQuantizationConfig`. `TextEncoder.FromSingleFile` loads its Qwen3 text encoder from a GGUF file of llama.cpp, for example `Qwen3-4B-Q8_0.gguf` of `unsloth/Qwen3-4B-GGUF`. The pipeline builds the text encoder for the `text_encoder_out_layers` of its `model_index.json`, and the layers after the last of them are not read. Both load through AI Model Hub. Quantized linear weights stay quantized on the GPU. Q8_0 weights do not shift the tone of the image, which the per-tensor uint8 weights of `julienkay/FLUX.2-klein-4B-sentis-uint8` do. Depends on `tools.doji.formats.gguf`.
@@ -41,6 +43,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+- The package is now `tools.doji.diffusers` (was `com.doji.diffusers`). Remove `com.doji.diffusers` from your project and install `tools.doji.diffusers`. The scoped registry needs the `tools.doji` scope.
 - In the Editor, a load of a model that the project does not have opens the load prompt of AI Model Hub instead of failing. The prompt offers only the files that the load reads: for a pipeline repository, `model_index.json`, the configs, the tokenizer files and one model file per part, without PyTorch weights, `safety_checker`, parts passed in, or `vae_encoder` for txt2img. For `FromSingleFile`, only the named files. Async loads wait for the download. Sync loads fail at once and load after the download. Before, the load failed, and you added the model to a manifest by hand.
 - `FromPretrained` and `FromPretrainedAsync` take the path of a folder on this device, as diffusers' `from_pretrained(path)` does. The folder needs `.sentis` files.
 - Models are delivered by AI Model Hub (`tools.doji.model-hub`). The package declares no model: list the models in the project's AI Model Hub manifest.
@@ -101,11 +104,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `StableDiffusionXLImg2ImgPipeline` called its callback only with a strength of 1, and changed `NumInferenceSteps` of the given parameters.
 - The img2img pipelines accept input images of any size that is a multiple of the VAE scale factor. Before, they accepted only 512x512 images.
 - `StableDiffusionImg2ImgPipeline` and `StableDiffusionPipeline` scale the latents with the VAE `scaling_factor` before decoding, as the SDXL pipelines do. `StableDiffusionImg2ImgPipeline.GenerateAsync` uses the preprocessed image and encodes the prompt before the image, as diffusers does.
-
-### Tests
-
-- The tests use tiny random-weight pipelines instead of the full Stable Diffusion models. Each one has the dummy components of an official diffusers 0.43 fast test for SD 1.x, SD 2.x and SDXL, exported to ONNX (`doji-tech/tiny-stable-diffusion-1-pipe-onnx`, `-2-pipe-onnx`, `-xl-pipe-onnx`). The tests compare each step, the image and each component with the diffusers library, and the image with the expected slice of the official test, at its tolerance. `tools/tiny_pipelines/make_tiny_pipelines.py` makes the pipelines and the reference data.
-- Img2img tests for the three tiny pipelines: the VAE encoder against onnxruntime, the timesteps against diffusers, and the output size and determinism. The noise of the Unity RNG differs from torch, so the output image is not compared with diffusers.
 
 ## [0.3.6] - 2026-02-20
 
