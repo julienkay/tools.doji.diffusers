@@ -14,7 +14,7 @@ var pipe = await StableDiffusionXLPipeline.FromPretrainedAsync("stabilityai/stab
 
 - Only the files that the pipeline reads download: `model_index.json`, the configs and tokenizers, and one model file per part. PyTorch weights, `safety_checker` and, for text-to-image, `vae_encoder` stay on Hugging Face.
 - AI Model Hub converts each `.onnx` file once. This takes time and memory. A `.sentis` file loads as it is, so prefer repositories with `.sentis` files, such as [julienkay/FLUX.2-klein-4B-sentis-uint8](https://huggingface.co/julienkay/FLUX.2-klein-4B-sentis-uint8). When the project has both files of a part, the pipeline loads the `.sentis` file.
-- `DiffusionPipeline.FromPretrainedAsync` reads `model_index.json` and creates the pipeline that it names.
+- `AutoPipelineForText2Image.FromPretrainedAsync` and `AutoPipelineForImage2Image.FromPretrainedAsync` read `model_index.json` and create the pipeline for the task, as in diffusers. `DiffusionPipeline.FromPretrainedAsync` creates the pipeline that `model_index.json` names. See [Generating Images](generating-images.md).
 
 ## 2. One checkpoint file: `FromSingleFile`
 
@@ -35,7 +35,7 @@ var pipe = await StableDiffusionXLPipeline.FromSingleFileAsync(
 
 - The file holds only weights. The configs, the tokenizers and the scheduler come from the diffusers repository `config`. The default is `stabilityai/stable-diffusion-xl-base-1.0`. Only the json and txt files of `config` download.
 - Nothing is converted. Float16 weights go to the GPU as they are.
-- SDXL at 1024×1024 can need more GPU memory than the GPU has, for example on a GPU with 12 GB. Call `pipe.EnableModelCpuOffload()` and set `pipe.VaeDecoder.UseTiling = true`.
+- SDXL at 1024×1024 can need more GPU memory than the GPU has, for example on a GPU with 12 GB. Call `pipe.EnableModelCpuOffload()` and `pipe.EnableVaeTiling()`.
 
 ## 3. Single parts: `FromSingleFile` of a model
 

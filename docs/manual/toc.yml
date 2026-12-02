@@ -1,4 +1,6 @@
 - name: Diffusers
   href: ../index.md
+- name: Generating Images
+  href: generating-images.md
 - name: Loading Models
   href: loading-models.md
