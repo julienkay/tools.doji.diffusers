@@ -1,6 +1,6 @@
 # Diffusers
 
-A Unity port of Hugging Face [diffusers](https://github.com/huggingface/diffusers). Generate images with Stable Diffusion, SDXL and FLUX, and estimate depth with Marigold, on-device with Unity Inference Engine.
+A Unity port of Hugging Face [diffusers](https://github.com/huggingface/diffusers). Generate images with Stable Diffusion, SDXL and FLUX, draw pixel art with RD Flow 64, and estimate depth with Marigold, on-device with Unity Inference Engine.
 
 [OpenUPM](https://openupm.com/packages/tools.doji.diffusers/) · [Documentation](https://docs.doji-tech.com/tools.doji.diffusers/) · [Changelog](tools.doji.diffusers/CHANGELOG.md) · [Discussion](https://discussions.unity.com/t/stable-diffusion-diffusers-transformers-package/332701) · [More packages](https://www.doji-tech.com/)
 
@@ -50,6 +50,10 @@ Models come from the Hugging Face Hub. In the Editor, [AI Model Hub](https://doc
 
 <sub>Marigold estimates depth, and its uncertainty from an ensemble of five predictions.</sub>
 
+![Four pixel-art chef cats with transparent backgrounds, and four mountain lakes at sunset](docs/images/rd-flow-64.webp)
+
+<sub>RD Flow 64 draws 64 × 64 pixel art with a palette and real transparency. See [Pixel art with RD Flow 64](docs/manual/generating-images.md#pixel-art-with-rd-flow-64).</sub>
+
 ## Performance
 
 For example, square FLUX.3 [klein] images on an RTX 3060 12 GB, with Q8_0 weights, 16 steps and flash attention. CPU offload (`EnableModelCpuOffload`) keeps only the active model on the GPU, which halves the memory it needs.
@@ -70,7 +74,7 @@ Open `projects/Diffusers` in Unity. It references the package in `tools.doji.dif
 ## Acknowledgements
 
 - [Hugging Face diffusers](https://github.com/huggingface/diffusers), whose pipelines, schedulers and API this package follows. See [Third Party Notices](tools.doji.diffusers/Third%20Party%20Notices.md).
-- The model authors: [Stability AI](https://huggingface.co/stabilityai) for Stable Diffusion, [Black Forest Labs](https://huggingface.co/black-forest-labs) for FLUX, [Lvmin Zhang](https://github.com/lllyasviel/ControlNet) for ControlNet, and [PRS-ETH](https://github.com/prs-eth/Marigold) for Marigold.
+- The model authors: [Stability AI](https://huggingface.co/stabilityai) for Stable Diffusion, [Black Forest Labs](https://huggingface.co/black-forest-labs) for FLUX, [Lvmin Zhang](https://github.com/lllyasviel/ControlNet) for ControlNet, [PRS-ETH](https://github.com/prs-eth/Marigold) for Marigold, and [Retro Diffusion](https://huggingface.co/Retro-Diffusion) for RD Flow 64.
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) for the GGUF format, and [Unsloth](https://huggingface.co/unsloth) and [AtomicChat](https://huggingface.co/AtomicChat) for their quantized FLUX models.
 
 ---

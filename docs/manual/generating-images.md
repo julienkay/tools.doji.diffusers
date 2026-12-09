@@ -107,6 +107,26 @@ Texture2D depth = output.ToTexture();
 
 `Prediction` holds the depth in [0, 1], and `Uncertainty` the disagreement of the ensemble. `ToTexture` and `SaveAsPng` give the depth in gray.
 
+## Pixel art with RD Flow 64
+
+[RD Flow 64](https://huggingface.co/Retro-Diffusion/rd-flow-64) by Retro Diffusion draws 64×64 pixel art. Each pixel is a color of a palette, or transparent. It is not a diffusers model, so `RDFlowPipeline` has its own parameters and output, and `AutoPipelineForText2Image` does not load it.
+
+```csharp
+using var pipe = await RDFlowPipeline.FromPretrainedAsync();
+var output = await pipe.GenerateAsync(new RDFlowParameters {
+    Prompt = caption,
+    NumImages = 4,
+    Seed = 1,
+});
+Texture2D sprite = output.Images[0].ToTexture();
+```
+
+- Write a long caption: the model learned from captions of 120 to 200 words, and short prompts give much worse images. The [prompting guide](https://github.com/Retro-Diffusion/rd-flow-64/blob/main/PROMPTING.md) of RD Flow shows the form.
+- `Transparent` (default true) gives a transparent background. Set it to false for a full scene.
+- `Palette` locks the colors: the model draws with these colors only. Without it, the model picks its palette, and `RDFlowImage.Palette` returns it.
+- `ToTexture` uses point filtering, so the pixels stay sharp when you scale the texture.
+- The prompt reader is the Qwen3-VL-4B text encoder in the GGUF repository of FLUX.3 [klein]. If you use FLUX.3 too, the file is downloaded once.
+
 ## Progress
 
 `Callback` runs after each denoising step:
