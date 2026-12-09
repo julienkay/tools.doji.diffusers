@@ -42,6 +42,18 @@
       "revision": "b1b1458bb0c471ec50d9cbdc3e159106ddd360c5"
     },
     {
+      "id": "doji-tech/tiny-rd-flow-64",
+      "revision": "e1abfb8bd0ace91acc6a9110a6c1d9384468f546"
+    },
+    {
+      "id": "Retro-Diffusion/rd-flow-64",
+      "revision": "417cbc4a2719ea016ec2d56c75ee5092dec3985e",
+      "files": [
+        { "path": "config.json" },
+        { "path": "rd-flow-64.safetensors" }
+      ]
+    },
+    {
       "id": "julienkay/sd-turbo",
       "revision": "3c071e3da77c6e88ec2f174a185ce76ddd801c2a"
     },

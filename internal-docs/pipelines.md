@@ -60,3 +60,19 @@ Not like diffusers:
 
 - The ensembling aligns the predictions with the same cost and the same BFGS solver (`Bfgs`, a port of scipy's BFGS with its MINPACK line search), but computes the cost in double precision. diffusers computes it in float32: scipy's finite-difference step (1.5e-8) is below float32 precision, so most of its gradients are 0 or come from rounding. When the MINPACK line search fails, scipy tries a second line search; `Bfgs` stops there.
 - The output is the prediction tensor (`output_type="pt"`), and `Uncertainty` holds the uncertainty. There is no `output_latent` and no color map.
+
+## RD Flow 64
+
+`RDFlowPipeline` ports the `Pipeline` of rdflow (github.com/Retro-Diffusion/rd-flow-64), not a diffusers pipeline: diffusers has no RD Flow. It stands apart from `DiffusionPipeline`: no VAE, no scheduler class.
+
+- **Drawing model.** `RDFlowGraph` builds rdflow's `PixelFlowModel` from `rd-flow-64.safetensors` with `SafetensorsWeights`. The float16 weights stay float16 on the GPU; the math is float32. rdflow refuses float16 activations (they overflow), so the graph has none.
+- **Palette tokens.** rdflow leaves the palette tokens out before it has a palette. The graph always has them; without a palette every slot is masked out of the keys. No other token sees them, so the result is the same, and one graph serves every step.
+- **Sampler.** `RDFlowPipeline.GenerateAsync` runs flow.py's `sample` on the CPU: Euler steps, guidance, the palette extracted from the model's guess at t = 0.6 (`RDFlowPalette.Extract`, numpy's binning and k-means in double), the pointer expectation and the commit of sure pixels. The images are small (64 x 64 x 4 values), so the readback each step is cheap.
+- **Prompt reader.** `RDFlowGraph.BuildTextEncoder` builds the first 27 layers of the Qwen3-VL language model from a GGUF file (`LlamaGguf.HiddenStates` of tools.doji.transformers), then the final norm and rdflow's RMS norm without weight. The caption goes in without a chat template.
+
+Not like rdflow:
+
+- The prompt reader comes from a GGUF file (by default Q8_0), not from the bfloat16 `text_encoder/` of the repository, and its output is not rounded to bfloat16.
+- The noise comes from `System.Random` (Box-Muller), not from torch: the same seed gives another image. `RDFlowParameters.Noise` takes rdflow's noise.
+- The palette extraction is exact (`ExtractPalette_MatchesRdflow`), but it bins colours, so a small numeric drift of the steps before it can change a colour. With the tiny random test model that changes the whole image; the tests compare the steps before it, and a run with a locked palette.
+- No caption writer (`--expand`), no `compile`, no device placement: one backend for both models.

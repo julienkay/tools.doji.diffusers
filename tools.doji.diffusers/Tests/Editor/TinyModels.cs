@@ -63,6 +63,12 @@ namespace Doji.AI.Diffusers.Editor.Tests {
         public const string SDXLControlNetModel = "doji-tech/tiny-controlnet-sdxl";
 
         /// <summary>
+        /// A tiny random RD Flow 64 drawing model on a 16 x 16 grid and the tiny Qwen3-VL text encoder of
+        /// <see cref="Flux3KleinGguf"/>. tools/tiny_pipelines/make_tiny_rd_flow.py makes them.
+        /// </summary>
+        public const string RDFlow = "doji-tech/tiny-rd-flow-64";
+
+        /// <summary>
         /// The prompt of the official diffusers tests.
         /// </summary>
         public const string Prompt = "A painting of a squirrel eating a burger";

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `VaeDecoder.FastConvolutions`, on by default: on the GPU, the VAE decoder runs its 3 x 3 Convs as Winograd F(4 x 4, 3 x 3) and its last Conv with a kernel for few output channels (`WinogradConv` and `NarrowConv` of `tools.doji.sentis-utils`). Decoding is faster, for example with the VAEs of SDXL and FLUX.2, also with weights quantized to uint8. The image differs from before by rounding, far below one step of an 8-bit pixel. Set it to false before the first decode to get the previous output.
 - `Unet.FastConvolutions`, off by default, does the same for the UNet. Each step is a little faster, and the UNet keeps more GPU memory: the transformed weights of each Conv shape.
 - The model runners apply graph edits of `tools.doji.sentis-utils` to their model before their first worker. A model passed to a runner can then no longer be saved with `ModelWriter`.
+- `RDFlowPipeline` runs RD Flow 64 by Retro Diffusion (`Retro-Diffusion/rd-flow-64`), a port of its `rdflow` pipeline: 64 x 64 pixel art from a caption, every pixel an exact palette colour or transparent. `RDFlowParameters` sets the number of images, the seed, a transparent or opaque background, and an optional locked palette. `RDFlowImage.ToTexture` makes a texture with point filtering. The prompt reader loads from a GGUF file of Qwen3-VL-4B-Instruct, by default the one of `AtomicChat/FLUX-3-Image-Klein-GGUF`, and reads only the layers that RD Flow uses.
 
 ## [0.4.0] - 2026-12-02
 

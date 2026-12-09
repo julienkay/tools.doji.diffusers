@@ -58,5 +58,15 @@ python -m venv .venv-export
 .venv/Scripts/python make_tiny_safetensors.py upload <work>/safetensors
 ```
 
+## RD Flow 64
+
+`make_tiny_rd_flow.py` builds a tiny random RD Flow 64 (`doji-tech/tiny-rd-flow-64`) with the code of rdflow, which is
+not on PyPI. Pass a checkout of github.com/Retro-Diffusion/rd-flow-64 at the commit `RDFLOW_COMMIT` of the script:
+
+```powershell
+.venv/Scripts/python make_tiny_rd_flow.py write <work>/rd-flow <rd-flow-64 checkout>
+.venv/Scripts/python make_tiny_rd_flow.py upload <work>/rd-flow
+```
+
 `upload` prints the commit of each repository. Pin these commits in the companion project's AI Model Hub manifest
 (`projects/Diffusers/ProjectSettings/Packages/tools.doji.model-hub/model-hub-manifest.json`).
