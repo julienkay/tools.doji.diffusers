@@ -2,7 +2,7 @@
 
 [RD Flow 64](https://huggingface.co/Retro-Diffusion/rd-flow-64) by Retro Diffusion draws 64 × 64 pixel art. Each pixel is a color of a palette, or transparent, so the images are clean sprites and scenes, ready for a game.
 
-![Four pixel-art chef cats with transparent backgrounds, and four mountain lakes at sunset](../images/rd-flow-64.webp)
+![Six transparent sprites (a knight, a treasure chest, a phoenix, an isometric cottage, a slime, a spellbook) and six scenes (a tavern, a shrine, a neon street, a castle, a sunken ship, a village under the northern lights)](../images/rd-flow-64.webp)
 
 ```csharp
 using var pipe = await RDFlowPipeline.FromPretrainedAsync();
@@ -24,6 +24,10 @@ RD Flow 64 is not a diffusers model, so `RDFlowPipeline` has its own parameters 
 | `GuidanceScale` | 3 to 4 (default 4). |
 | `Transparent` | True (the default) for a sprite on a transparent background. False for a full scene. |
 | `Palette` | Optional. Locks the colors: the model draws with these colors only. |
+
+![The same castle caption with a free palette, and with the PICO-8 palette locked](../images/rd-flow-64-palette.webp)
+
+The same caption with the palette the model picks (left) and with the 16 colors of PICO-8 locked (right).
 
 ## Tips
 

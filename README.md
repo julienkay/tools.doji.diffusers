@@ -50,7 +50,7 @@ Models come from the Hugging Face Hub. In the Editor, [AI Model Hub](https://doc
 
 <sub>Marigold estimates depth, and its uncertainty from an ensemble of five predictions.</sub>
 
-![Four pixel-art chef cats with transparent backgrounds, and four mountain lakes at sunset](docs/images/rd-flow-64.webp)
+![Six transparent sprites and six scenes drawn by RD Flow 64](docs/images/rd-flow-64.webp)
 
 <sub>RD Flow 64 draws 64 × 64 pixel art with a palette and real transparency. See [RD Flow 64](docs/models/rd-flow-64.md).</sub>
 
