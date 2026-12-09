@@ -22,10 +22,13 @@ namespace Doji.AI.Diffusers {
             CLIPTokenizer tokenizer2,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, textEncoder2, tokenizer2, backend) { }
 
+        // diffusers: default_sample_size is 128 when the UNet config has no sample_size.
+        private int DefaultSampleSize => Unet.Config.SampleSize > 0 ? Unet.Config.SampleSize : 128;
+
         public override StableDiffusionXLParameters GetDefaultParameters() {
             return new StableDiffusionXLParameters() {
-                Height = Unet.Config.SampleSize * VaeScaleFactor,
-                Width = Unet.Config.SampleSize * VaeScaleFactor,
+                Height = DefaultSampleSize * VaeScaleFactor,
+                Width = DefaultSampleSize * VaeScaleFactor,
                 NumInferenceSteps = 50,
                 GuidanceScale = 5.0f,
                 NumImagesPerPrompt = 1,

@@ -20,10 +20,13 @@ namespace Doji.AI.Diffusers {
             Unet unet,
             BackendType backend) : base(vaeDecoder, textEncoder, tokenizer, scheduler, unet, backend) { }
 
+        // diffusers: OnnxStableDiffusionPipeline makes 512 x 512 images; ONNX repositories have no UNet config.
+        private int DefaultSampleSize => Unet.Config.SampleSize > 0 ? Unet.Config.SampleSize : 64;
+
         public override Text2ImageParameters GetDefaultParameters() {
             return new Text2ImageParameters() {
-                Height = Unet.Config.SampleSize * VaeScaleFactor,
-                Width = Unet.Config.SampleSize * VaeScaleFactor,
+                Height = DefaultSampleSize * VaeScaleFactor,
+                Width = DefaultSampleSize * VaeScaleFactor,
                 NumInferenceSteps = 50,
                 GuidanceScale = 7.5f,
                 NumImagesPerPrompt = 1,

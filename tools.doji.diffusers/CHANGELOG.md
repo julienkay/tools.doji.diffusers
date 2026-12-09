@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - The model runners apply graph edits of `tools.doji.sentis-utils` to their model before their first worker. A model passed to a runner can then no longer be saved with `ModelWriter`.
 - `RDFlowPipeline` runs RD Flow 64 by Retro Diffusion (`Retro-Diffusion/rd-flow-64`), a port of its `rdflow` pipeline: 64 x 64 pixel art from a caption, every pixel an exact palette colour or transparent. `RDFlowParameters` sets the number of images, the seed, a transparent or opaque background, and an optional locked palette. `RDFlowImage.ToTexture` makes a texture with point filtering. The prompt reader loads from a GGUF file of Qwen3-VL-4B-Instruct, by default the one of `AtomicChat/FLUX-3-Image-Klein-GGUF`, and reads only the layers that RD Flow uses.
 
+### Fixed
+
+- `StableDiffusionPipeline` and `StableDiffusionXLPipeline` make 512 x 512 and 1024 x 1024 images by default when the UNet has no config, as in diffusers. Before, a repository of ONNX files without `unet/config.json`, such as `julienkay/sd-turbo`, gave a size of 0 x 0, and the UNet failed with "current index 3 out of bounds" unless you set `Width` and `Height`.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added
