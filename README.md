@@ -38,7 +38,7 @@ using var output = await pipe.GenerateAsync(new Text2ImageParameters {
 output.SaveAsPng("village.png");
 ```
 
-Models come from the Hugging Face Hub. In the Editor, [AI Model Hub](https://docs.doji-tech.com/tools.doji.model-hub/) downloads them on first use. [Loading models](docs/manual/loading-models.md) covers pipeline repositories, single-file checkpoints and GGUF files.
+Models come from the Hugging Face Hub. In the Editor, [AI Model Hub](https://docs.doji-tech.com/tools.doji.model-hub/) downloads them on first use. [Loading models](docs/manual/loading-models.md) covers pipeline repositories, single-file checkpoints and GGUF files. [Models](docs/models/index.md) shows the tested models and their best settings.
 
 ## More than text to image
 
@@ -52,7 +52,7 @@ Models come from the Hugging Face Hub. In the Editor, [AI Model Hub](https://doc
 
 ![Four pixel-art chef cats with transparent backgrounds, and four mountain lakes at sunset](docs/images/rd-flow-64.webp)
 
-<sub>RD Flow 64 draws 64 × 64 pixel art with a palette and real transparency. See [Pixel art with RD Flow 64](docs/manual/generating-images.md#pixel-art-with-rd-flow-64).</sub>
+<sub>RD Flow 64 draws 64 × 64 pixel art with a palette and real transparency. See [RD Flow 64](docs/models/rd-flow-64.md).</sub>
 
 ## Performance
 

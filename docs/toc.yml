@@ -1,5 +1,7 @@
 - name: Manual
   href: manual/
+- name: Models
+  href: models/
 - name: Scripting API
   href: api/
   homepage: api/index.md

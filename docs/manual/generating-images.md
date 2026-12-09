@@ -19,7 +19,7 @@ Texture2D texture = output.ToTexture();
 output.SaveAsPng("fox.png");
 ```
 
-`AutoPipelineForText2Image` reads the `model_index.json` of the model and creates its pipeline, as in diffusers. It works for every text-to-image model of this package. To load one pipeline type, call it directly, for example `StableDiffusionXLPipeline.FromPretrainedAsync`. See [Loading Models](loading-models.md).
+`AutoPipelineForText2Image` reads the `model_index.json` of the model and creates its pipeline, as in diffusers. It works for every text-to-image model of this package. The settings that suit each model are on its page in [Models](../models/index.md). To load one pipeline type, call it directly, for example `StableDiffusionXLPipeline.FromPretrainedAsync`. See [Loading Models](loading-models.md).
 
 `GenerateAsync` runs over several frames, so the application keeps rendering while the models run. `Generate` runs on the main thread and returns when it is done.
 

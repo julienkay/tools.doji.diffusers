@@ -38,6 +38,8 @@
         "files": [
           "manual/**.md",
           "manual/**/toc.yml",
+          "models/**.md",
+          "models/**/toc.yml",
           "toc.yml",
           "*.md"
         ]

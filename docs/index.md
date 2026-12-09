@@ -19,6 +19,10 @@ output.SaveAsPng("fox.png");
 - [Generating Images](manual/generating-images.md)
 - [Loading Models](manual/loading-models.md)
 
+## Models
+
+Example images, loading code and the best settings for each tested model: [Models](models/index.md).
+
 ## API Reference
 
 - [Scripting API](api/index.md)

@@ -1,0 +1,16 @@
+- name: Models
+  href: index.md
+- name: SD Turbo
+  href: sd-turbo.md
+- name: Stable Diffusion 1.5
+  href: stable-diffusion-1-5.md
+- name: SDXL
+  href: sdxl.md
+- name: FLUX.2 [klein]
+  href: flux2-klein.md
+- name: FLUX.3 [klein]
+  href: flux3-klein.md
+- name: Marigold Depth
+  href: marigold-depth.md
+- name: RD Flow 64
+  href: rd-flow-64.md
