@@ -159,7 +159,6 @@ namespace Doji.AI.Diffusers {
             float[] xHat = null, selfCond = null, probs = null;
             float[] logits = null;
             int logitWidth = 0;
-            bool guidedLast = false;
             for (int i = 0; i < steps; i++) {
                 float t = ts[i], t2 = ts[i + 1];
                 if (pal == null && t >= PaletteAt && xHat != null) {
@@ -168,9 +167,12 @@ namespace Doji.AI.Diffusers {
                 }
                 bool guide = guidance != 1f && sampler.GuidanceInterval[0] <= t && t <= sampler.GuidanceInterval[1];
                 int rows = guide ? 2 * count : count;
-                (float[] x0, float[] lg) = await RunAsync(x, selfCond, t, text, length, p.Transparent, pal, count, guide, sync);
+                (float[] x0, float[] lg) = await RunAsync(x, selfCond, t, text, length, p.Transparent, pal, count, sync);
+                if (guide) {
+                    var (xu, lgu) = await RunAsync(x, selfCond, t, null, length, p.Transparent, pal, count, sync);
+                    (x0, lg) = (x0.Concat(xu).ToArray(), lg.Concat(lgu).ToArray());
+                }
                 logits = lg;
-                guidedLast = guide;
                 logitWidth = lg.Length / (rows * pixels);
                 xHat = Guide(x0, count * size, guide ? guidance : (float?)null);
                 if (pal != null && t >= PointerFrom) {
@@ -199,7 +201,7 @@ namespace Doji.AI.Diffusers {
                 // last run reads it. Here the model runs once more with it.
                 palette = Enumerable.Range(0, count).Select(b => RDFlowPalette.Extract(xHat, b * size, pixels)).ToArray();
                 pal = new PaletteInputs(palette, arch.ColourFreqs);
-                (_, logits) = await RunAsync(x, selfCond, ts[steps - 1], text, length, p.Transparent, pal, count, false, sync);
+                (_, logits) = await RunAsync(x, selfCond, ts[steps - 1], text, length, p.Transparent, pal, count, sync);
                 logitWidth = logits.Length / (count * pixels);
                 probs = null;
             }
@@ -290,30 +292,38 @@ namespace Doji.AI.Diffusers {
             }
         }
 
+        /// <summary>
+        /// Runs the model on <paramref name="count"/> rows with <paramref name="text"/>, or with null on unconditional
+        /// rows. An unconditional row hides its text tokens from every other token, so it runs with one hidden token
+        /// instead of the caption: the result is the same, and the core attends over far fewer tokens.
+        /// </summary>
         private async Task<(float[], float[])> RunAsync(float[] x, float[] selfCond, float t, float[] text, int length, bool transparent,
-            PaletteInputs pal, int count, bool guide, bool sync) {
+            PaletteInputs pal, int count, bool sync) {
             var arch = Config.Architecture;
-            int n = arch.Size, rows = guide ? 2 * count : count, size = n * n * Channels;
-            float[] Rows(float[] item) => guide ? item.Concat(item).ToArray() : item;
+            int n = arch.Size, rows = count;
             int slots = pal?.Slots ?? RDFlowPalette.Bucket(0);
             int features = 3 + 6 * arch.ColourFreqs;
-
+            if (text == null) {
+                length = 1;
+            }
             var textRows = new float[rows * length * arch.TextDim];
             var maskRows = new float[rows * length];
-            for (int b = 0; b < count; b++) {
-                Array.Copy(text, 0, textRows, b * text.Length, text.Length);
-                Array.Fill(maskRows, 1f, b * length, length);
+            if (text != null) {
+                for (int b = 0; b < count; b++) {
+                    Array.Copy(text, 0, textRows, b * text.Length, text.Length);
+                    Array.Fill(maskRows, 1f, b * length, length);
+                }
             }
-            using var sampleT = new Tensor<float>(new TensorShape(rows, n, n, Channels), Rows(x));
-            using var selfCondT = new Tensor<float>(new TensorShape(rows, n, n, Channels), Rows(selfCond ?? new float[x.Length]));
+            using var sampleT = new Tensor<float>(new TensorShape(rows, n, n, Channels), x);
+            using var selfCondT = new Tensor<float>(new TensorShape(rows, n, n, Channels), selfCond ?? new float[x.Length]);
             using var timestepT = new Tensor<float>(new TensorShape(rows), Enumerable.Repeat(t, rows).ToArray());
             using var textT = new Tensor<float>(new TensorShape(rows, length, arch.TextDim), textRows);
             using var maskT = new Tensor<float>(new TensorShape(rows, length), maskRows);
             using var bgT = new Tensor<int>(new TensorShape(rows), Enumerable.Repeat(transparent ? 2 : 1, rows).ToArray());
-            using var featuresT = new Tensor<float>(new TensorShape(rows, slots, features), Rows(pal?.Features ?? new float[count * slots * features]));
-            using var rampT = new Tensor<int>(new TensorShape(rows, slots), guide && pal != null ? pal.Ramp.Concat(pal.Ramp).ToArray() : pal?.Ramp ?? new int[rows * slots]);
-            using var levelT = new Tensor<float>(new TensorShape(rows, slots), Rows(pal?.Level ?? Enumerable.Repeat(0.5f, count * slots).ToArray()));
-            using var validT = new Tensor<float>(new TensorShape(rows, slots), Rows(pal?.Valid ?? new float[count * slots]));
+            using var featuresT = new Tensor<float>(new TensorShape(rows, slots, features), pal?.Features ?? new float[count * slots * features]);
+            using var rampT = new Tensor<int>(new TensorShape(rows, slots), pal?.Ramp ?? new int[rows * slots]);
+            using var levelT = new Tensor<float>(new TensorShape(rows, slots), pal?.Level ?? Enumerable.Repeat(0.5f, count * slots).ToArray());
+            using var validT = new Tensor<float>(new TensorShape(rows, slots), pal?.Valid ?? new float[count * slots]);
             var (x0, logits) = await Model.ExecuteAsync(sampleT, selfCondT, timestepT, textT, maskT, bgT, featuresT, rampT, levelT, validT, sync);
             return (x0.DownloadToArray(), logits.DownloadToArray());
         }
