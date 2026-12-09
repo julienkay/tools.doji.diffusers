@@ -14,6 +14,17 @@ namespace Doji.AI.Diffusers {
         /// </summary>
         private readonly Model.Input _timestepInput;
 
+        /// <summary>
+        /// Whether the UNet runs its 3 x 3 Convs as Winograd F(4 x 4, 3 x 3) and its Convs with few output channels with
+        /// the kernels of sentis-utils (<c>WinogradConv</c>, <c>NarrowConv</c>), on the GPU. A little faster; the output
+        /// differs by rounding, and the worker keeps more GPU memory: the transformed weights of each Conv shape. Set it
+        /// before the first run. Default false.
+        /// </summary>
+        public bool FastConvolutions { get; set; }
+
+        protected override ModelOptimizations Optimizations =>
+            FastConvolutions ? new ModelOptimizations { WinogradConv = true, NarrowConv = true } : null;
+
         public Unet(Model model, UnetConfig config, BackendType backend = BackendType.GPUCompute)
             : base(model, backend, layersPerFrame: 300) {
             Config = config ?? new UnetConfig();

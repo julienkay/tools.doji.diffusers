@@ -31,6 +31,16 @@ namespace Doji.AI.Diffusers {
         /// <summary>The pixels per latent of the decoder's input.</summary>
         private int ScaleFactor => (1 << ((Config.BlockOutChannels?.Length ?? 4) - 1)) * (Config.PatchSize?[0] ?? 1);
 
+        /// <summary>
+        /// Whether the decoder runs its 3 x 3 Convs as Winograd F(4 x 4, 3 x 3) and its Convs with few output channels
+        /// with the kernels of sentis-utils (<c>WinogradConv</c>, <c>NarrowConv</c>), on the GPU. Faster; the output
+        /// differs by rounding, far below one step of an 8-bit pixel. Set it before the first decode. Default true.
+        /// </summary>
+        public bool FastConvolutions { get; set; } = true;
+
+        protected override ModelOptimizations Optimizations =>
+            FastConvolutions ? new ModelOptimizations { WinogradConv = true, NarrowConv = true } : null;
+
         /// <summary>The output of the last tiled decode, which this decoder owns.</summary>
         private Tensor<float> _tiled;
 

@@ -89,6 +89,14 @@ namespace Doji.AI.Diffusers {
             _file = file ?? throw new ArgumentNullException(nameof(file));
         }
 
+        /// <summary>
+        /// The graph edits of sentis-utils that the runner applies to its model before it creates its first worker, or
+        /// null for none. They change the model in place: a model passed to the runner can then not be saved with
+        /// <c>ModelWriter</c>.
+        /// </summary>
+        protected virtual ModelOptimizations Optimizations => null;
+        private bool _optimized;
+
         /// <summary>Whether the runner has its model.</summary>
         protected bool HasModel => _file != null || _model != null;
 
@@ -130,6 +138,17 @@ namespace Doji.AI.Diffusers {
         private Worker CreateWorker() {
             if (!HasModel) {
                 throw new InvalidOperationException($"This {GetType().Name} has no model yet. Pass it to its pipeline, which builds it.");
+            }
+            if (!_optimized) {
+                _optimized = true;
+                ModelOptimizations optimizations = Optimizations;
+                if (optimizations != null) {
+                    if (_file != null) {
+                        _file.Optimize(optimizations);
+                    } else {
+                        optimizations.Apply(_model);
+                    }
+                }
             }
             if (_file != null && _streamWeights) {
                 _streaming = _file.CreateStreamingWorker();

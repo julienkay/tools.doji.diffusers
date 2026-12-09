@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- `VaeDecoder.FastConvolutions`, on by default: on the GPU, the VAE decoder runs its 3 x 3 Convs as Winograd F(4 x 4, 3 x 3) and its last Conv with a kernel for few output channels (`WinogradConv` and `NarrowConv` of `tools.doji.sentis-utils`). Decoding is faster, for example with the VAEs of SDXL and FLUX.2, also with weights quantized to uint8. The image differs from before by rounding, far below one step of an 8-bit pixel. Set it to false before the first decode to get the previous output.
+- `Unet.FastConvolutions`, off by default, does the same for the UNet. Each step is a little faster, and the UNet keeps more GPU memory: the transformed weights of each Conv shape.
+- The model runners apply graph edits of `tools.doji.sentis-utils` to their model before their first worker. A model passed to a runner can then no longer be saved with `ModelWriter`.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added
