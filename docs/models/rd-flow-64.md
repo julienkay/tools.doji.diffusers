@@ -37,3 +37,9 @@ The same caption with the palette the model picks (left) and with the 16 colors 
 - Transparent sprites come out better than full scenes.
 - `ToTexture` uses point filtering, so the pixels stay sharp when you scale the texture. Without `Palette`, `RDFlowImage.Palette` returns the colors the model picked.
 - The prompt reader is the same file as the text encoder of FLUX.3 [klein]. If you use both, it downloads once.
+
+## Example caption
+
+The knight of the gallery above, from seed 2. The caption follows the order of the prompting guide: what it is, the parts from top to bottom, the pose, the view and framing, the background, and the rendering.
+
+> A young knight hero in polished steel armour stands ready for adventure. The helmet is rounded steel with a narrow dark visor slit and a short crimson plume rising from the top and curling backward. A deep blue cape hangs from both shoulders down to the back of the knees, its inner lining a darker navy. The breastplate is bright silver with a pale blue-white highlight across the chest and a small gold emblem of a sun at its centre. Silver pauldrons cover both shoulders, and brown leather gloves grip a straight steel sword held upright in the right hand, its blade pale grey with a gold crossguard. The left arm carries a round wooden shield with a blue face and a silver rim. Steel greaves cover the legs, ending in dark brown boots. The knight stands upright in a confident pose, feet apart, facing the viewer at a slight angle. It is shown in three-quarter view, full body, centred in the frame and filling most of its height. The whole knight is visible with a clear margin on every side and nothing cut off. The background is transparent. The art uses a dark outline, soft shading with light from the upper left, and a palette of silver, deep blue, crimson, gold and brown.
