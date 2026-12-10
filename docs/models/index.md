@@ -6,7 +6,7 @@ These models were tested with this package. Each page shows example images, the 
 |---|---|---|---|
 | SD Turbo | 512 × 512 images in one step | fastest | [SD Turbo](sd-turbo.md) |
 | Stable Diffusion 1.5 | 512 × 512 images | fast | [Stable Diffusion 1.5](stable-diffusion-1-5.md) |
-| SDXL and its fine-tunes | 1024 × 1024 images, with ControlNet | slow | [SDXL](sdxl.md) |
+| SDXL, Juggernaut XI | 1024 × 1024 images, photoreal or styled, with ControlNet | slow | [SDXL](sdxl.md) |
 | FLUX.2 [klein] | 1024 × 1024 images in four steps | medium | [FLUX.2 [klein]](flux2-klein.md) |
 | FLUX.3 [klein] | 1024 × 1024 images from long captions | slow | [FLUX.3 [klein]](flux3-klein.md) |
 | Marigold | depth maps of images | medium | [Marigold Depth](marigold-depth.md) |
