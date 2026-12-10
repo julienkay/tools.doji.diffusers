@@ -134,7 +134,7 @@
       "dependencies": {
         "com.unity.ai.inference": "2.6.1",
         "com.unity.nuget.newtonsoft-json": "3.2.2",
-        "tools.doji.model-hub": "1.0.0",
+        "tools.doji.model-hub": "0.1.0",
         "tools.doji.downloads": "1.0.0",
         "tools.doji.transformers": "0.2.0",
         "tools.doji.formats.gguf": "0.1.0",
@@ -184,7 +184,7 @@
       "dependencies": {
         "tools.doji.downloads": "1.0.0",
         "tools.doji.formats.onnx": "0.1.0",
-        "tools.doji.onnx-model-loader": "1.0.0",
+        "tools.doji.onnx-model-loader": "0.1.0",
         "com.unity.ai.inference": "2.6.1",
         "tools.doji.sentis-utils": "0.2.0",
         "com.unity.nuget.newtonsoft-json": "3.2.2"
@@ -196,7 +196,10 @@
       "source": "local",
       "dependencies": {
         "tools.doji.formats.onnx": "0.1.0",
-        "com.unity.ai.inference": "2.6.1"
+        "com.unity.ai.inference": "2.6.1",
+        "com.unity.burst": "1.8.17",
+        "com.unity.collections": "2.4.3",
+        "com.unity.mathematics": "1.2.1"
       }
     },
     "tools.doji.sentis-utils": {
@@ -224,7 +227,7 @@
         "com.unity.nuget.newtonsoft-json": "3.2.2",
         "tools.doji.downloads": "1.0.0",
         "tools.doji.formats.gguf": "0.1.0",
-        "tools.doji.model-hub": "1.0.0",
+        "tools.doji.model-hub": "0.1.0",
         "tools.doji.sentis-utils": "0.2.0",
         "tools.doji.tokenizers": "0.1.0"
       }
