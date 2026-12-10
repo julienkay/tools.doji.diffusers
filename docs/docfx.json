@@ -55,8 +55,6 @@
     "output": "_site",
     "globalMetadataFiles": [],
     "globalMetadata": {
-      "_appFaviconPath": "images/favicon.ico",
-      "_appLogoPath": "images/logo.png",
       "_appLogoUrl": "https://docs.doji-tech.com/tools.doji.diffusers/",
       "_disableContribution": true,
       "_enableSearch": true
