@@ -276,6 +276,29 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             Assert.That(output.Images.DownloadToArray(), Has.All.Matches<float>(v => !float.IsNaN(v)));
         }
 
+        [TestCase(2)]
+        [TestCase(3)]
+        public void VaeTiling_OnTheGpu_GivesTheImageOfTheCpuBlend(int divisor) {
+            using var pipeline = Flux2KleinPipeline.FromPretrained(TinyModels.Flux2Klein, Backend);
+            pipeline.VaeDecoder.UseTiling = true;
+            pipeline.VaeDecoder.TileSize = Size / divisor;
+            var images = new float[2][];
+            for (int run = 0; run < 2; run++) {
+                pipeline.VaeDecoder.GpuTiling = run == 0;
+                using Tensor<float> latents = TestUtils.LoadTensorFromFile($"{Prefix}_latents", LatentsShape);
+                using var output = pipeline.Generate(new Text2ImageParameters() {
+                    Prompt = TinyModels.Prompt,
+                    Width = Size,
+                    Height = Size,
+                    NumInferenceSteps = Steps,
+                    GuidanceScale = GuidanceScale,
+                    Latents = latents,
+                });
+                images[run] = output.Images.DownloadToArray();
+            }
+            TestUtils.AssertClose(images[1], images[0], 1e-6f, "GPU tiles vs CPU tiles");
+        }
+
         [TestCase(false, false)]
         [TestCase(false, true)]
         [TestCase(true, false)]

@@ -40,6 +40,9 @@ namespace Doji.AI.Diffusers {
         private Worker _worker;
         private readonly BackendType _backend;
 
+        /// <summary>The backend that the worker runs on.</summary>
+        protected BackendType Backend => _backend;
+
         /// <summary>
         /// The worker that streams the weights of a model in a file to the GPU, or null.
         /// </summary>

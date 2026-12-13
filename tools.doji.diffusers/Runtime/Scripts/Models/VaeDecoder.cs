@@ -69,7 +69,9 @@ namespace Doji.AI.Diffusers {
         public async Task<Tensor<float>> ExecuteAsync(Tensor<float> latentSample, bool sync = false) {
             int tile = Math.Max(1, TileSize / ScaleFactor);
             if (UseTiling && (latentSample.shape[2] > tile || latentSample.shape[3] > tile)) {
-                return await TiledDecodeAsync(latentSample, tile, sync);
+                return GpuTiling && Backend == BackendType.GPUCompute
+                    ? await GpuTiledDecodeAsync(latentSample, tile, sync)
+                    : await TiledDecodeAsync(latentSample, tile, sync);
             }
             SetInput(0, latentSample);
             await RunAsync(sync);
@@ -124,7 +126,8 @@ namespace Doji.AI.Diffusers {
                     if (j > 0) {
                         BlendHorizontal(rows[i][j - 1], image, blend);
                     }
-                    int h = Math.Min(limit, image.Height), w = Math.Min(limit, image.Width);
+                    // The last tiles can reach past the image: cut them at its edge.
+                    int h = Math.Min(Math.Min(limit, image.Height), height * scale - top), w = Math.Min(Math.Min(limit, image.Width), outWidth - left);
                     for (int c = 0; c < batch * outChannels; c++) {
                         for (int y = 0; y < h; y++) {
                             Array.Copy(image.Data, (c * image.Height + y) * image.Width, result, (c * height * scale + top + y) * outWidth + left, w);
@@ -138,6 +141,112 @@ namespace Doji.AI.Diffusers {
             _tiled?.Dispose();
             _tiled = new Tensor<float>(new TensorShape(batch, outChannels, height * scale, width * scale), result);
             return _tiled;
+        }
+
+        /// <summary>
+        /// Whether a tiled decode on the GPU backend keeps the tiles on the GPU: it blends them there and writes them
+        /// into the output in place, with no readback of a tile. False runs <see cref="TiledDecodeAsync"/> on the CPU.
+        /// </summary>
+        internal bool GpuTiling { get; set; } = true;
+
+        /// <summary>
+        /// <see cref="TiledDecodeAsync"/> on the GPU, with the same tiles, blends and order. Only the tiles of the row
+        /// above and of the current row stay in memory; each tile is written into the output once it is blended.
+        /// </summary>
+        private async Task<Tensor<float>> GpuTiledDecodeAsync(Tensor<float> latents, int tile, bool sync) {
+            TensorShape shape = latents.shape;
+            int batch = shape[0], height = shape[2], width = shape[3];
+            int stride = (int)(tile * (1 - TileOverlap));
+            int scale = ScaleFactor;
+            int tileSample = tile * scale;
+            int blend = (int)(tileSample * TileOverlap);
+            int limit = tileSample - blend;
+
+            using var ops = new Ops(BackendType.GPUCompute);
+            Tensor<float> result = null;
+            List<Tensor<float>> above = null;
+            int top = 0;
+            try {
+                for (int i = 0; i < height; i += stride) {
+                    var row = new List<Tensor<float>>();
+                    int left = 0, rowHeight = 0;
+                    for (int j = 0; j < width; j += stride) {
+                        int h = Math.Min(tile, height - i), w = Math.Min(tile, width - j);
+                        var part = ops.Split(ops.Split(latents, 2, i, i + h), 3, j, j + w);
+                        ops.ExecuteCommandBufferAndClear();
+                        SetInput(0, part);
+                        await RunAsync(sync);
+                        var image = (Tensor<float>)ops.TakeOwnership(ops.Copy(Worker.PeekOutput("sample")));
+                        row.Add(image);
+                        if (result == null) {
+                            result = (Tensor<float>)ops.TakeOwnership(
+                                ops.Zeros<float>(new TensorShape(batch, image.shape[1], height * scale, width * scale)));
+                        }
+                        if (i > 0) {
+                            Blend(ops, above[row.Count - 1], image, 2, blend);
+                        }
+                        if (j > 0) {
+                            Blend(ops, row[row.Count - 2], image, 3, blend);
+                        }
+                        int th = Math.Min(Math.Min(limit, image.shape[2]), height * scale - top);
+                        int tw = Math.Min(Math.Min(limit, image.shape[3]), width * scale - left);
+                        ops.WriteSlice(ops.Split(ops.Split(image, 2, 0, th), 3, 0, tw), result, new[] { top, left }, new[] { 2, 3 });
+                        // The copy of the worker's output must run before the next tile overwrites it.
+                        ops.ExecuteCommandBufferAndClear();
+                        ops.FlushTensors();
+                        left += tw;
+                        rowHeight = th;
+                    }
+                    Dispose(above);
+                    above = row;
+                    top += rowHeight;
+                }
+            } catch {
+                result?.Dispose();
+                throw;
+            } finally {
+                Dispose(above);
+            }
+            _tiled?.Dispose();
+            _tiled = result;
+            return _tiled;
+
+            static void Dispose(List<Tensor<float>> tensors) {
+                if (tensors != null) {
+                    foreach (var t in tensors) {
+                        t.Dispose();
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Fades the end of <paramref name="a"/> along <paramref name="axis"/> (2 for height, 3 for width) into the
+        /// start of <paramref name="b"/>, in place, with the weights of <see cref="BlendVertical"/>.
+        /// </summary>
+        private static void Blend(Ops ops, Tensor<float> a, Tensor<float> b, int axis, int extent) {
+            extent = Math.Min(Math.Min(a.shape[axis], b.shape[axis]), extent);
+            if (extent <= 0) {
+                return;
+            }
+            var t = new float[extent];
+            var u = new float[extent];
+            for (int k = 0; k < extent; k++) {
+                t[k] = (float)k / extent;
+                u[k] = 1 - t[k];
+            }
+            var rampShape = axis == 2 ? new TensorShape(1, 1, extent, 1) : new TensorShape(1, 1, 1, extent);
+            using var tb = new Tensor<float>(rampShape, t);
+            using var ta = new Tensor<float>(rampShape, u);
+            var aEnd = ops.Split(a, axis, a.shape[axis] - extent, a.shape[axis]);
+            var bStart = ops.Split(b, axis, 0, extent);
+            if (axis == 2 && a.shape[3] != b.shape[3]) {
+                aEnd = ops.Split(aEnd, 3, 0, b.shape[3]);
+            } else if (axis == 3 && a.shape[2] != b.shape[2]) {
+                aEnd = ops.Split(aEnd, 2, 0, b.shape[2]);
+            }
+            ops.WriteSlice(ops.Add(ops.Mul(aEnd, ta), ops.Mul(bStart, tb)), b, new[] { 0 }, new[] { axis });
+            ops.ExecuteCommandBufferAndClear();
         }
 
         /// <summary>
