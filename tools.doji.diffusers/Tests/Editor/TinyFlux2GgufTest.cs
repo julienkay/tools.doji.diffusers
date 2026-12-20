@@ -2,6 +2,8 @@ using NUnit.Framework;
 using System.Collections.Generic;
 using System.Linq;
 using Unity.InferenceEngine;
+using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Doji.AI.Diffusers.Editor.Tests {
 
@@ -14,6 +16,21 @@ namespace Doji.AI.Diffusers.Editor.Tests {
 
         private const BackendType Backend = BackendType.GPUCompute;
         private static readonly int[] QwenOutLayers = { 1, 3 };
+
+        private bool _integerDotProducts;
+
+        /// <summary>
+        /// The reference data has float inputs, so the tests run the float kernels of BlockQuant.MatMul. From 17 rows
+        /// of input, the integer kernels of Direct3D 12 and Vulkan round the input to int8, as llama.cpp does.
+        /// </summary>
+        [SetUp]
+        public void UseFloatKernels() {
+            _integerDotProducts = BlockQuant.IntegerDotProducts;
+            BlockQuant.IntegerDotProducts = false;
+        }
+
+        [TearDown]
+        public void RestoreKernels() => BlockQuant.IntegerDotProducts = _integerDotProducts;
 
         private static int[] Ints(string name) => TestUtils.LoadFromFile(name).Select(v => (int)v).ToArray();
 
@@ -41,6 +58,30 @@ namespace Doji.AI.Diffusers.Editor.Tests {
             using var textEncoder = TextEncoder.FromSingleFile(TinyModels.Flux2KleinGguf, file, Backend);
             textEncoder.SetOutLayers(QwenOutLayers);
             TestUtils.AssertClose(TestUtils.LoadFromFile(expected), Encode(textEncoder), 1e-4f, "prompt embeddings");
+        }
+
+        /// <summary>
+        /// The Q8_0 files with the integer kernels, the default on Direct3D 12 and Vulkan. The tolerance is for the
+        /// int8 rounding of the input: this only checks that the default path works. BlockQuantTest of sentis-utils
+        /// checks the values of the kernels.
+        /// </summary>
+        [Test]
+        public void Q8_0_WithIntegerDotProducts_IsCloseToTheReference() {
+            if (SystemInfo.graphicsDeviceType is not (GraphicsDeviceType.Direct3D12 or GraphicsDeviceType.Vulkan)) {
+                Assert.Ignore($"No integer kernels on {SystemInfo.graphicsDeviceType}.");
+            }
+            using var transformer = Flux2Transformer.FromSingleFile(TinyModels.Flux2KleinGguf, "tiny_flux2_transformer_q8_0.gguf", Backend);
+            using var textEncoder = TextEncoder.FromSingleFile(TinyModels.Flux2KleinGguf, "tiny_qwen3_text_encoder_q8_0.gguf", Backend);
+            textEncoder.SetOutLayers(QwenOutLayers);
+            float[] floatLatents = TinyFlux2Test.RunTransformer(transformer), floatEmbeds = Encode(textEncoder);
+
+            BlockQuant.IntegerDotProducts = true;
+            float[] latents = TinyFlux2Test.RunTransformer(transformer), embeds = Encode(textEncoder);
+
+            Assert.That(latents, Is.Not.EqualTo(floatLatents), "the transformer did not run the integer kernels");
+            Assert.That(embeds, Is.Not.EqualTo(floatEmbeds), "the text encoder did not run the integer kernels");
+            TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_flux2_gguf_q8_0_transformer_output"), latents, 1e-2f, "transformer output");
+            TestUtils.AssertClose(TestUtils.LoadFromFile("tiny_qwen3_gguf_q8_0_prompt_embeds"), embeds, 1e-2f, "prompt embeddings");
         }
 
         private static float[] Encode(TextEncoder textEncoder) {
