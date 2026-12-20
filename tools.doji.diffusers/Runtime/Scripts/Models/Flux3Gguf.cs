@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers {
     /// <summary>
     /// The FLUX.3 transformer, diffusers' <c>Flux3Transformer2DModel</c>, and its Qwen3-VL text encoder from GGUF
     /// files. The tensors stay in the file until the worker needs them. Quantized linear weights stay in their blocks
-    /// on the device (<see cref="GgufWeights"/> of tools.doji.transformers).
+    /// on the device (<see cref="GgufWeights"/> of tools.doji.sentis-utils).
     /// </summary>
     /// <remarks>
     /// The transformer file has the tensor names of Black Forest Labs (for example <c>single_blocks.0.q_proj</c>),

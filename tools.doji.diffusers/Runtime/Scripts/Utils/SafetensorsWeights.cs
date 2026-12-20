@@ -12,7 +12,7 @@ namespace Doji.AI.Diffusers {
     /// F32, F16 and BF16 tensors are supported.
     /// </summary>
     /// <remarks>
-    /// As in <c>GgufWeights</c> of tools.doji.transformers: F32 tensors stay float32. F16 and BF16 tensors become
+    /// As in <see cref="GgufWeights"/> of tools.doji.sentis-utils: F32 tensors stay float32. F16 and BF16 tensors become
     /// float16 on the device. Linear and embedding weights are in the F16 format of <see cref="BlockQuant"/>, whose
     /// layers read the float16 values directly; other tensors are cast to float32 in the graph where a layer reads
     /// them. BF16 values round to the nearest float16.

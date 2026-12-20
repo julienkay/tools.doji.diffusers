@@ -10,7 +10,7 @@ namespace Doji.AI.Diffusers {
     /// <summary>
     /// The FLUX.2 transformer and its Qwen3 text encoder from GGUF files, with the inputs and outputs of the ONNX export
     /// of <c>tools/flux2/flux2_onnx.py</c>. The tensors stay in the file until the worker needs them. Q8_0 and other
-    /// quantized linear weights stay in their blocks on the device (<see cref="GgufWeights"/> of tools.doji.transformers).
+    /// quantized linear weights stay in their blocks on the device (<see cref="GgufWeights"/> of tools.doji.sentis-utils).
     /// </summary>
     /// <remarks>
     /// The transformer file has the tensor names of Black Forest Labs (for example <c>double_blocks.0.img_attn.qkv</c>),

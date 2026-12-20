@@ -24,7 +24,7 @@ other types already exist for FLUX.2, so no conversion repository is needed.
 ## How it is built
 
 - The graphs are built in C# with `FunctionalGraph`, like the GGUF language models of tools.doji.transformers.
-  `GgufWeights` of tools.doji.transformers adds each tensor as an external weight: it stays in the file until the
+  `GgufWeights` of tools.doji.sentis-utils adds each tensor as an external weight: it stays in the file until the
   worker needs it. Quantized linear weights stay in their blocks on the GPU (`BlockQuant` of sentis-utils). F16 and BF16
   linear weights become the F16 format of BlockQuant. F32 tensors stay float32.
 - `Flux2Gguf.BuildTransformer` follows diffusers' `Flux2Transformer2DModel`, with the tensor names of Black Forest
